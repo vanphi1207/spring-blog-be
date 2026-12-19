@@ -16,6 +16,7 @@ import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.PostMapper;
 import me.ihqqq.spring_blog.repository.CategoryRepository;
+import me.ihqqq.spring_blog.repository.CommentRepository;
 import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.PostRepository;
 import me.ihqqq.spring_blog.repository.TagRepository;
@@ -47,6 +48,7 @@ public class PostService {
     CategoryRepository categoryRepository;
     TagRepository tagRepository;
     PostLikeRepository postLikeRepository;
+    CommentRepository commentRepository;
     PostMapper postMapper;
 
 
@@ -204,7 +206,7 @@ public class PostService {
     @Transactional
     public void deletedPost(String id) {
         Post post = getPostAndCheckOwnership(id);
-        postRepository.delete(post);
+        deletePostWithRelations(post.getId());
     }
 
     @Transactional
@@ -235,6 +237,18 @@ public class PostService {
     }
 
 
+    // Tác giả xem chi tiết bài của mình (kể cả DRAFT) để chỉnh sửa; không tăng viewCount
+    @Transactional(readOnly = true)
+    public PostResponse getMyPost(String id) {
+        User author = getCurrentUser();
+
+        // Không phải bài của mình -> trả 404 như không tồn tại, tránh lộ sự tồn tại của bài người khác
+        Post post = postRepository.findByIdAndAuthorId(id, author.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND));
+
+        return enrichResponse(postMapper.toPostResponse(post), post.getId());
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Page<PostSummaryResponse> getAllPosts(Pageable pageable) {
@@ -248,7 +262,7 @@ public class PostService {
         if (!postRepository.existsById(id)) {
             throw new AppException(ErrorCode.POST_NOT_FOUND);
         }
-        postRepository.deleteById(id);
+        deletePostWithRelations(id);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -259,6 +273,23 @@ public class PostService {
         return enrichResponse(postMapper.toPostResponse(post), post.getId());
     }
 
+
+    /**
+     * Xóa toàn bộ bài viết của một tác giả (kèm comment, like của từng bài).
+     * Chỉ dùng nội bộ khi xóa user; việc kiểm tra quyền do nơi gọi đảm nhiệm.
+     */
+    @Transactional
+    public void deleteAllByAuthorId(String authorId) {
+        postRepository.findIdsByAuthorId(authorId).forEach(this::deletePostWithRelations);
+    }
+
+    // Thứ tự quan trọng: like -> reply -> comment gốc -> post (tránh vi phạm FK)
+    private void deletePostWithRelations(String postId) {
+        postLikeRepository.deleteAllByPostId(postId);
+        commentRepository.bulkDeleteRepliesByPostId(postId);
+        commentRepository.bulkDeleteByPostId(postId);
+        postRepository.deleteById(postId);
+    }
 
     private Page<PostSummaryResponse> enrichPageSummary(Page<Post> posts) {
         List<String> postIds = posts.map(Post::getId).toList();

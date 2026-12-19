@@ -15,6 +15,9 @@ import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.UserMapper;
+import me.ihqqq.spring_blog.repository.CommentRepository;
+import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
+import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.RoleRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,6 +40,10 @@ public class UserService {
     PasswordEncoder passwordEncoder;
     RoleRepository roleRepository;
     EmailVerificationService emailVerificationService;
+    PostService postService;
+    PostLikeRepository postLikeRepository;
+    CommentRepository commentRepository;
+    EmailVerificationTokenRepository emailVerificationTokenRepository;
 
     /**
      * Đăng ký tài khoản mới -> gửi email xác thực
@@ -129,8 +136,40 @@ public class UserService {
                 new AppException(ErrorCode.USER_NOT_FOUND)));
     }
 
+    /**
+     * Xóa hẳn user cùng toàn bộ dữ liệu liên quan.
+     * Thứ tự xóa quan trọng vì các khóa ngoại trỏ về user/comment/post:
+     * bài viết của user -> like của user -> comment (reply trước, gốc sau) -> token email -> user.
+     */
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public void deleteUserById(String id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (user.getUsername().equals(currentUsername)) {
+            throw new AppException(ErrorCode.CANNOT_DELETE_SELF);
+        }
+
+        // 1. Bài viết của user (kèm comment và like của từng bài)
+        postService.deleteAllByAuthorId(id);
+
+        // 2. Like của user trên bài của người khác
+        postLikeRepository.deleteAllByUserId(id);
+
+        // 3. Comment của user
+        List<String> topLevelIds = commentRepository.findTopLevelIdsByAuthorId(id);
+        if (!topLevelIds.isEmpty()) {
+            commentRepository.bulkDeleteRepliesByParentIds(topLevelIds);
+        }
+        commentRepository.bulkDeleteRepliesByAuthorId(id);
+        commentRepository.bulkDeleteByAuthorId(id);
+
+        // 4. Token xác thực email còn sót
+        emailVerificationTokenRepository.deleteByUserId(id);
+
+        // 5. Cuối cùng xóa user (Hibernate tự dọn bảng nối user_roles)
         userRepository.deleteById(id);
     }
 

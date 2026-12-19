@@ -20,6 +20,13 @@ public interface PostRepository extends JpaRepository<Post, String> {
 
     boolean existsBySlug(String slug);
 
+    // Id tất cả bài của một tác giả (dùng khi xóa user)
+    @Query("SELECT p.id FROM Post p WHERE p.author.id = :authorId")
+    List<String> findIdsByAuthorId(@Param("authorId") String authorId);
+
+    // Tác giả lấy bài của chính mình theo id (mọi status)
+    Optional<Post> findByIdAndAuthorId(String id, String authorId);
+
     // List published posts (public)
     Page<Post> findByStatus(PostStatus status, Pageable pageable);
 

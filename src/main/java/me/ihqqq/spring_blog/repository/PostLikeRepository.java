@@ -2,6 +2,7 @@ package me.ihqqq.spring_blog.repository;
 
 import me.ihqqq.spring_blog.entity.PostLike;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -21,6 +22,16 @@ public interface PostLikeRepository extends JpaRepository<PostLike, String> {
     long countByPostId(String postId);
 
     void deleteByPostIdAndUserId(String postId, String userId);
+
+    // Xóa toàn bộ like của một post (dùng khi xóa post)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM PostLike pl WHERE pl.post.id = :postId")
+    void deleteAllByPostId(@Param("postId") String postId);
+
+    // Xóa toàn bộ like do một user thực hiện (dùng khi xóa user)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM PostLike pl WHERE pl.user.id = :userId")
+    void deleteAllByUserId(@Param("userId") String userId);
 
     @Query("SELECT COUNT(pl) FROM PostLike pl WHERE pl.post.id = :postId")
     long countLikesByPostId(String postId);

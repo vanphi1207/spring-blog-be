@@ -50,6 +50,9 @@ public enum ErrorCode {
     TAG_NAME_REQUIRED(1041, "Tag name is required", HttpStatus.BAD_REQUEST),
     TAG_NAME_TOO_LONG(1042, "Tag name must not exceed 50 characters", HttpStatus.BAD_REQUEST),
     TAG_LIMIT_EXCEEDED(1043, "A post cannot have more than 10 tags", HttpStatus.BAD_REQUEST),
+
+    // User
+    CANNOT_DELETE_SELF(1044, "You cannot delete your own account", HttpStatus.BAD_REQUEST),
     ;
 
 

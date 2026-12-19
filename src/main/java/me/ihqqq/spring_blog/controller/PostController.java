@@ -105,6 +105,13 @@ public class PostController {
 
     }
 
+    @GetMapping("/me/{id}")
+    ApiResponse<PostResponse> getMyPost(@PathVariable String id) {
+        return ApiResponse.<PostResponse>builder()
+                .result(postService.getMyPost(id))
+                .build();
+    }
+
     @GetMapping("/search")
     ApiResponse<PageResponse<PostSummaryResponse>> searchPosts(
             @RequestParam String q,
