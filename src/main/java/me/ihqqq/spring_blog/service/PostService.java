@@ -17,6 +17,7 @@ import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.PostMapper;
 import me.ihqqq.spring_blog.repository.CategoryRepository;
 import me.ihqqq.spring_blog.repository.CommentRepository;
+import me.ihqqq.spring_blog.validator.CloudinaryUrlValidator;
 import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.PostRepository;
 import me.ihqqq.spring_blog.repository.TagRepository;
@@ -49,6 +50,7 @@ public class PostService {
     TagRepository tagRepository;
     PostLikeRepository postLikeRepository;
     CommentRepository commentRepository;
+    CloudinaryUrlValidator cloudinaryUrlValidator;
     PostMapper postMapper;
 
 
@@ -139,6 +141,8 @@ public class PostService {
 
     @Transactional
     public PostResponse createPost(PostRequest request) {
+        cloudinaryUrlValidator.validateThumbnail(request.getThumbnailUrl());
+
         User author = getCurrentUser();
         String slug = generateUniqueSlug(request.getTitle());
 
@@ -168,6 +172,8 @@ public class PostService {
 
     @Transactional
     public PostResponse updatePost(String id, PostRequest request) {
+        cloudinaryUrlValidator.validateThumbnail(request.getThumbnailUrl());
+
         Post post = getPostAndCheckOwnership(id);
 
         if (!post.getTitle().equals(request.getTitle())) {

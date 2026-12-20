@@ -53,6 +53,14 @@ public enum ErrorCode {
 
     // User
     CANNOT_DELETE_SELF(1044, "You cannot delete your own account", HttpStatus.BAD_REQUEST),
+
+    // Auth
+    INVALID_CREDENTIALS(1045, "Invalid username or password", HttpStatus.UNAUTHORIZED),
+    INVALID_CURRENT_PASSWORD(1047, "Current password is incorrect", HttpStatus.BAD_REQUEST),
+    TOO_MANY_REQUESTS(1048, "Too many requests, please try again later", HttpStatus.TOO_MANY_REQUESTS),
+
+    // Media
+    INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;
 
 

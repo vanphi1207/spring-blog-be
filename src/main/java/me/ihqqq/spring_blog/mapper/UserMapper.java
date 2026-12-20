@@ -16,6 +16,8 @@ public interface UserMapper {
 
     @Mapping(target = "roles", ignore = true)
     @Mapping(target = "password", ignore = true)
+    // avatarUrl chỉ được đổi qua endpoint riêng (có kiểm tra URL Cloudinary)
+    @Mapping(target = "avatarUrl", ignore = true)
     void updateUser(@MappingTarget User user, UserUpdateRequest request);
 
 }

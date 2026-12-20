@@ -19,6 +19,7 @@ import me.ihqqq.spring_blog.repository.CommentRepository;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
 import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.RoleRepository;
+import me.ihqqq.spring_blog.validator.CloudinaryUrlValidator;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PostAuthorize;
@@ -41,6 +42,7 @@ public class UserService {
     RoleRepository roleRepository;
     EmailVerificationService emailVerificationService;
     PostService postService;
+    CloudinaryUrlValidator cloudinaryUrlValidator;
     PostLikeRepository postLikeRepository;
     CommentRepository commentRepository;
     EmailVerificationTokenRepository emailVerificationTokenRepository;
@@ -83,9 +85,17 @@ public class UserService {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
 
+        // Đổi mật khẩu phải xác nhận mật khẩu hiện tại (chặn người cầm được token đổi mật khẩu luôn)
+        boolean changingPassword = request.getPassword() != null;
+        if (changingPassword
+                && (request.getCurrentPassword() == null
+                || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword()))) {
+            throw new AppException(ErrorCode.INVALID_CURRENT_PASSWORD);
+        }
+
         userMapper.updateUser(user, request);
 
-        if(request.getPassword() != null && !request.getPassword().isEmpty()) {
+        if (changingPassword) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
         }
         return userMapper.toUserResponse(userRepository.save(user));
@@ -117,6 +127,8 @@ public class UserService {
     }
 
     public UserResponse updateAvatarUrl(String avatarUrl) {
+        cloudinaryUrlValidator.validateAvatar(avatarUrl);
+
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));

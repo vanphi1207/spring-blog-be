@@ -8,11 +8,13 @@ import me.ihqqq.spring_blog.entity.EmailVerificationToken;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
+import me.ihqqq.spring_blog.ratelimit.RateLimiter;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -25,6 +27,7 @@ public class EmailVerificationService {
     EmailVerificationTokenRepository emailVerificationTokenRepository;
     UserRepository userRepository;
     EmailService emailService;
+    RateLimiter rateLimiter;
 
     static long TOKEN_EXPIRY_HOURS = 24;
 
@@ -85,17 +88,25 @@ public class EmailVerificationService {
     }
 
     /**
-     * Gửi lại email xác thực cho email address
+     * Gửi lại email xác thực cho email address.
+     * Luôn trả về bình thường dù email không tồn tại hoặc đã xác thực rồi,
+     * để người ngoài không dò được email nào đã đăng ký.
      */
     @Transactional
     public void resendVerificationEmail(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-
-        if(user.isEmailVerified()) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_VERIFIED);
+        // Giới hạn theo từng email (ngoài giới hạn theo IP) để không bị dùng làm công cụ spam hộp thư người khác.
+        // Vượt giới hạn vẫn phản hồi như bình thường, chỉ là không gửi mail.
+        String normalizedEmail = email.trim().toLowerCase();
+        if (rateLimiter.tryAcquire("resend-email:" + normalizedEmail, 3, Duration.ofHours(1)) > 0) {
+            log.warn("Resend verification throttled for an email");
+            return;
         }
-        sendVerificationEmail(user);
+
+        userRepository.findByEmail(email)
+                .filter(user -> !user.isEmailVerified())
+                .ifPresentOrElse(
+                        this::sendVerificationEmail,
+                        () -> log.info("Resend verification ignored (unknown or already verified email)"));
     }
 
     /**

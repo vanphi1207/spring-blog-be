@@ -77,7 +77,7 @@ public class AuthenticationController {
     ApiResponse<Void> resendVerificationEmail(@RequestBody @Valid ResendVerificationRequest request) {
         emailVerificationService.resendVerificationEmail(request.getEmail());
         return ApiResponse.<Void>builder()
-                .message("Verification email has been resent. Please check your inbox.")
+                .message("If the email is registered and not yet verified, a verification email has been sent.")
                 .build();
     }
 

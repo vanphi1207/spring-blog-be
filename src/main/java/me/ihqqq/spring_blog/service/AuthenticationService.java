@@ -5,6 +5,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import jakarta.annotation.PostConstruct;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -22,9 +23,9 @@ import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.repository.InvalidatedTokenRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.text.ParseException;
@@ -39,8 +40,15 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AuthenticationService {
 
+    static final String REFRESH_EXPIRY_CLAIM = "refresh_exp";
+
     UserRepository userRepository;
     InvalidatedTokenRepository invalidatedTokenRepository;
+    PasswordEncoder passwordEncoder;
+
+    // Hash giả để vẫn tốn thời gian BCrypt khi username không tồn tại (chống dò username qua thời gian phản hồi)
+    @NonFinal
+    String dummyPasswordHash;
 
     @NonFinal
     @Value("${jwt.signerKey}")
@@ -55,20 +63,30 @@ public class AuthenticationService {
     protected long refreshableDuration;
 
 
+    @PostConstruct
+    void initDummyPasswordHash() {
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
     public AuthenticationResponse authenticate(AuthenticationRequest request) throws JOSEException {
-        var user = userRepository.findByUsername(request.getUsername()).orElseThrow(()
-            -> new AppException(ErrorCode.USER_NOT_FOUND));
+        var user = userRepository.findByUsername(request.getUsername()).orElse(null);
 
-        PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
-        boolean authenticated = passwordEncoder.matches(request.getPassword(), user.getPassword());
+        // Luôn chạy BCrypt một lần, dù user có tồn tại hay không
+        String hashToCheck = (user != null) ? user.getPassword() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), hashToCheck);
 
-        if(!authenticated)
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        // Sai username và sai mật khẩu trả về cùng một lỗi
+        if (user == null || !passwordMatches)
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+
+        // Chỉ báo chưa xác thực email khi đã đúng mật khẩu
 
         if(!user.isEmailVerified())
             throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
 
-        var token = generateToken(user);
+        // Mốc cuối cùng token (và mọi token được refresh từ nó) còn dùng được để refresh
+        Date refreshExpiry = new Date(Instant.now().plus(refreshableDuration, ChronoUnit.SECONDS).toEpochMilli());
+        var token = generateToken(user, refreshExpiry);
 
         return AuthenticationResponse.builder()
                 .token(token)
@@ -95,7 +113,7 @@ public class AuthenticationService {
 
     }
 
-    private String generateToken(User user) throws JOSEException {
+    private String generateToken(User user, Date refreshExpiry) throws JOSEException {
         JWSHeader jwsHeader = new JWSHeader(JWSAlgorithm.HS512);
 
         JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
@@ -105,6 +123,7 @@ public class AuthenticationService {
                 .expirationTime(new Date(Instant.now().plus(validDuration, ChronoUnit.SECONDS).toEpochMilli()))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("scope", buildScope(user))
+                .claim(REFRESH_EXPIRY_CLAIM, refreshExpiry)
                 .build();
 
         Payload payload = new Payload(jwtClaimsSet.toJSONObject());
@@ -132,14 +151,8 @@ public class AuthenticationService {
         JWSVerifier verifier = new MACVerifier(signerKey.getBytes());
 
         SignedJWT signedJWT = SignedJWT.parse(token);
-        Date expiryTime = (isRefresh)
-                ? new Date(signedJWT
-                    .getJWTClaimsSet()
-                    .getIssueTime()
-                    .toInstant()
-                    .plus(refreshableDuration, ChronoUnit.SECONDS)
-                    .toEpochMilli())
-                : signedJWT.getJWTClaimsSet().getExpirationTime();
+        JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+        Date expiryTime = isRefresh ? getRefreshExpiry(claims) : claims.getExpirationTime();
 
         var verified = signedJWT.verify(verifier);
         if(!(verified && expiryTime.after(new Date())))
@@ -156,7 +169,8 @@ public class AuthenticationService {
         var signToken = verifyToken(request.getToken(), true);
 
         String jit = signToken.getJWTClaimsSet().getJWTID();
-        Date expiryTime = signToken.getJWTClaimsSet().getExpirationTime();
+        // Lưu mốc hết hạn refresh (không phải exp của access token) để token không refresh lại được
+        Date expiryTime = getRefreshExpiry(signToken.getJWTClaimsSet());
 
         InvalidatedToken invalidatedToken = InvalidatedToken.builder()
                 .id(jit)
@@ -172,10 +186,11 @@ public class AuthenticationService {
         var signedJWT = verifyToken(request.getToken(), true);
 
         var jit = signedJWT.getJWTClaimsSet().getJWTID();
-        var expiryTime = signedJWT.getJWTClaimsSet().getExpirationTime();
+        // Token mới thừa hưởng nguyên mốc refresh cũ -> không thể refresh kéo dài vô hạn
+        var refreshExpiry = getRefreshExpiry(signedJWT.getJWTClaimsSet());
 
         InvalidatedToken invalidatedToken =
-                InvalidatedToken.builder().id(jit).expiryTime(expiryTime).build();
+                InvalidatedToken.builder().id(jit).expiryTime(refreshExpiry).build();
 
         invalidatedTokenRepository.save(invalidatedToken);
 
@@ -184,8 +199,33 @@ public class AuthenticationService {
         var user =
                 userRepository.findByUsername(username).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
-        var token = generateToken(user);
+        var token = generateToken(user, refreshExpiry);
 
         return AuthenticationResponse.builder().token(token).authenticated(true).build();
+    }
+
+    /**
+     * Mốc hết hạn refresh của token: lấy từ claim refresh_exp.
+     * Token cũ (phát hành trước khi có claim này) dùng cách tính cũ: iat + refreshable-duration.
+     */
+    private Date getRefreshExpiry(JWTClaimsSet claims) throws ParseException {
+        Date refreshExpiry = claims.getDateClaim(REFRESH_EXPIRY_CLAIM);
+        if (refreshExpiry != null) {
+            return refreshExpiry;
+        }
+        return new Date(claims.getIssueTime().toInstant()
+                .plus(refreshableDuration, ChronoUnit.SECONDS)
+                .toEpochMilli());
+    }
+
+    /**
+     * Xóa các token đã bị vô hiệu hóa mà không còn khả năng dùng lại.
+     * Giữ thêm một khoảng bằng refreshable-duration làm vùng đệm để các dòng cũ
+     * (trước đây lưu exp thay vì mốc refresh) không bị xóa quá sớm.
+     */
+    @Transactional
+    public void cleanupInvalidatedTokens() {
+        Date cutoff = new Date(Instant.now().minus(refreshableDuration, ChronoUnit.SECONDS).toEpochMilli());
+        invalidatedTokenRepository.deleteAllExpired(cutoff);
     }
 }
