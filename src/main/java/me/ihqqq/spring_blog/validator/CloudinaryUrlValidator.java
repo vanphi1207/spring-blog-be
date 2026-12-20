@@ -20,7 +20,8 @@ public class CloudinaryUrlValidator {
 
     public CloudinaryUrlValidator(@Value("${cloudinary.cloud-name}") String cloudName) {
         // /{cloud}/image/upload/[transformation/...][v123/]{folder}/{uuid}[.ext]
-        String base = "^/" + Pattern.quote(cloudName) + "/image/upload/(?:[A-Za-z0-9_,.:-]+/)*";
+        // Mỗi đoạn trung gian phải bắt đầu bằng ký tự thường gặp (không phải dấu chấm) để chặn "../"
+        String base = "^/" + Pattern.quote(cloudName) + "/image/upload/(?:[A-Za-z0-9_,:-][A-Za-z0-9_,.:-]*/)*";
         String file = "/[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9]+)?$";
         this.avatarPath = Pattern.compile(base + "avatars" + file);
         this.thumbnailPath = Pattern.compile(base + "thumbnails" + file);
