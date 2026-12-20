@@ -3,6 +3,7 @@ package me.ihqqq.spring_blog.repository;
 import me.ihqqq.spring_blog.entity.Comment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,12 +13,15 @@ import java.util.List;
 
 public interface CommentRepository  extends JpaRepository<Comment, String> {
 
+    @EntityGraph(attributePaths = {"author"})
     @Query("SELECT c FROM Comment c WHERE c.post.id = :postId AND c.parent IS NULL AND c.deleted = false ORDER BY c.createdAt ASC")
     Page<Comment> findTopLevelByPostId(@Param("postId") String postId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"author"})
     @Query("SELECT c FROM Comment c WHERE c.parent.id = :parentId AND c.deleted = false ORDER BY c.createdAt ASC")
     List<Comment> findRepliesByParentId(@Param("parentId") String parentId);
 
+    @EntityGraph(attributePaths = {"author"})
     @Query("""
             SELECT c FROM Comment c
             WHERE c.parent.id IN :parentIds

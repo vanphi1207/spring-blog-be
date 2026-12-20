@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -55,23 +56,19 @@ public class CommentService {
 
         Page<Comment> topLevel = commentRepository.findTopLevelByPostId(postId, pageable);
 
+        // Lấy reply (1 cấp) của CẢ TRANG bằng đúng một truy vấn rồi gom theo comment cha,
+        // thay vì truy vấn riêng cho từng comment gốc (N+1)
+        List<String> parentIds = topLevel.getContent().stream().map(Comment::getId).toList();
+        Map<String, List<CommentResponse>> repliesByParent = parentIds.isEmpty()
+                ? Map.of()
+                : commentRepository.findRepliesByParentIdIn(parentIds).stream()
+                .collect(Collectors.groupingBy(
+                        reply -> reply.getParent().getId(),
+                        Collectors.mapping(this::toReplyResponse, Collectors.toList())));
+
         return topLevel.map(comment -> {
             CommentResponse response = commentMapper.toCommentResponse(comment);
-
-            // Load replies (1 cấp) - tránh hiển thị content của deleted reply
-            List<CommentResponse> replies = commentRepository
-                    .findRepliesByParentId(comment.getId())
-                    .stream()
-                    .map(reply -> {
-                        CommentResponse replyResponse = commentMapper.toCommentResponse(reply);
-                        if (reply.isDeleted()) {
-                            replyResponse.setContent("[Bình luận đã bị xoá]");
-                        }
-                        return replyResponse;
-                    })
-                    .collect(Collectors.toList());
-
-            response.setReplies(replies);
+            response.setReplies(repliesByParent.getOrDefault(comment.getId(), List.of()));
 
             // Ẩn nội dung nếu bị soft-deleted
             if (comment.isDeleted()) {
@@ -80,6 +77,15 @@ public class CommentService {
 
             return response;
         });
+    }
+
+    // Tránh hiển thị content của reply đã bị xoá
+    private CommentResponse toReplyResponse(Comment reply) {
+        CommentResponse replyResponse = commentMapper.toCommentResponse(reply);
+        if (reply.isDeleted()) {
+            replyResponse.setContent("[Bình luận đã bị xoá]");
+        }
+        return replyResponse;
     }
 
     /**

@@ -15,6 +15,11 @@ import java.util.Set;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
+@Table(name = "post", indexes = {
+        @Index(name = "idx_post_status_created_at", columnList = "status, created_at"),
+        @Index(name = "idx_post_author_status_created_at", columnList = "author_id, status, created_at"),
+        @Index(name = "idx_post_category_status_created_at", columnList = "category_id, status, created_at")
+})
 public class Post extends BaseEntity {
 
     @Column(nullable = false)
@@ -56,7 +61,7 @@ public class Post extends BaseEntity {
     //Một post có nhiều tags
     @ManyToMany
     @JoinTable(
-        name = "post_tags",
+            name = "post_tags",
             joinColumns = @JoinColumn(name = "post_id"),
             inverseJoinColumns = @JoinColumn(name = "tag_id"),
             indexes = {

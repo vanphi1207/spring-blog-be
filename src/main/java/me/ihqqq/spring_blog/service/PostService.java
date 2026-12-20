@@ -69,10 +69,14 @@ public class PostService {
             throw new AppException(ErrorCode.POST_NOT_FOUND);
         }
 
-        post.setViewCount(post.getViewCount() + 1);
-        postRepository.save(post);
+        postRepository.incrementViewCount(post.getId());
 
-        return enrichResponse(postMapper.toPostResponse(post), post.getId());
+        // Entity trong bộ nhớ vẫn giữ số cũ (UPDATE chạy thẳng vào DB), nên cộng 1 trên DTO cho khớp lượt vừa tính.
+        // Tuyệt đối không sửa entity: nếu không Hibernate sẽ ghi đè lại bằng giá trị cũ khi commit.
+        PostResponse response = postMapper.toPostResponse(post);
+        response.setViewCount(response.getViewCount() + 1);
+
+        return enrichResponse(response, post.getId());
     }
 
     @Transactional(readOnly = true)

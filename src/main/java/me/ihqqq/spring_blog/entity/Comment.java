@@ -9,9 +9,9 @@ import java.util.List;
 
 @Entity
 @Table(name = "comments", indexes = {
-        @Index(name = "idx_comment_post_id", columnList = "post_id"),
-        @Index(name = "idx_comment_author_id", columnList = "author_id"),
-        @Index(name = "idx_comment_parent_id", columnList = "parent_id")
+        @Index(name = "idx_comment_post_parent_deleted_created", columnList = "post_id, parent_id, deleted, created_at"),
+        @Index(name = "idx_comment_parent_deleted_created", columnList = "parent_id, deleted, created_at"),
+        @Index(name = "idx_comment_author_id", columnList = "author_id")
 })
 @Getter
 @Setter

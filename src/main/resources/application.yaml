@@ -18,6 +18,10 @@ spring:
       pageable:
         one-indexed-parameters: true
         max-page-size: 100
+  jpa:
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}
