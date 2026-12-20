@@ -1,5 +1,6 @@
 package me.ihqqq.spring_blog.controller;
 
+import me.ihqqq.spring_blog.util.PageableUtils;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,7 @@ public class CategoryController {
     ApiResponse<PageResponse<PostSummaryResponse>> getPostsByCategory(
             @PathVariable String slug,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(categoryService.getPostsByCategory(slug, pageable)))
                 .build();

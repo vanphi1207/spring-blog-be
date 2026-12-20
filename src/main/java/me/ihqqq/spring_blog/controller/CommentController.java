@@ -1,5 +1,6 @@
 package me.ihqqq.spring_blog.controller;
 
+import me.ihqqq.spring_blog.util.PageableUtils;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +23,12 @@ import org.springframework.web.bind.annotation.*;
 public class CommentController {
 
     CommentService commentService;
-    
+
     @GetMapping("/posts/{postId}/comments")
     ApiResponse<PageResponse<CommentResponse>> getComments(
             @PathVariable String postId,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.COMMENT_SORT_FIELDS);
         return ApiResponse.<PageResponse<CommentResponse>>builder()
                 .result(PageResponse.of(commentService.getCommentsByPost(postId, pageable)))
                 .build();
@@ -68,6 +70,7 @@ public class CommentController {
     ApiResponse<PageResponse<CommentResponse>> adminGetComments(
             @PathVariable String postId,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.COMMENT_SORT_FIELDS);
         return ApiResponse.<PageResponse<CommentResponse>>builder()
                 .result(PageResponse.of(commentService.adminGetCommentsByPost(postId, pageable)))
                 .build();

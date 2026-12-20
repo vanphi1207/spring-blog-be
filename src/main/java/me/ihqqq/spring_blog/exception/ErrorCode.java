@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatusCode;
 public enum ErrorCode {
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized error", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_KEY(1001, "Invalid key", HttpStatus.BAD_REQUEST),
+    INVALID_REQUEST(1049, "Invalid request", HttpStatus.BAD_REQUEST),
+    INVALID_SORT_FIELD(1051, "Unsupported sort field", HttpStatus.BAD_REQUEST),
+    DATA_CONFLICT(1050, "The request conflicts with existing data", HttpStatus.CONFLICT),
     USER_EXISTED(1002, "User already existed", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1003, "User not found", HttpStatus.BAD_REQUEST),
     USERNAME_INVALID(1004, "Username must be at least {min} characters", HttpStatus.BAD_REQUEST),

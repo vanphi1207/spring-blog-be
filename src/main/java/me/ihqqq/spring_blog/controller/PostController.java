@@ -1,5 +1,6 @@
 package me.ihqqq.spring_blog.controller;
 
+import me.ihqqq.spring_blog.util.PageableUtils;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class PostController {
     ApiResponse<PageResponse<PostSummaryResponse>> getPublishedPosts(
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(postService.getPublishedPosts(pageable)))
                 .build();
@@ -99,6 +101,7 @@ public class PostController {
     ApiResponse<PageResponse<PostSummaryResponse>> getMyPosts(
             @RequestParam(required = false) PostStatus status,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(postService.getMyPosts(status, pageable)))
                 .build();
@@ -116,6 +119,7 @@ public class PostController {
     ApiResponse<PageResponse<PostSummaryResponse>> searchPosts(
             @RequestParam String q,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(postService.searchPosts(q, pageable)))
                 .build();
@@ -124,6 +128,7 @@ public class PostController {
     @GetMapping("/admin/posts")
     ApiResponse<PageResponse<PostSummaryResponse>> getAllPosts(
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(postService.getAllPosts(pageable)))
                 .build();

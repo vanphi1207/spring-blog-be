@@ -17,6 +17,7 @@ spring:
     web:
       pageable:
         one-indexed-parameters: true
+        max-page-size: 100
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}
