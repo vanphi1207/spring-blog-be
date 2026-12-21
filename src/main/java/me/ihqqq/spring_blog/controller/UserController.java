@@ -41,7 +41,7 @@ public class UserController {
     }
 
     @PatchMapping("/{userId}/roles")
-    ApiResponse<UserResponse> updateUserRoles(@PathVariable String userId, @RequestBody UserRoleUpdateRequest request) {
+    ApiResponse<UserResponse> updateUserRoles(@PathVariable String userId, @RequestBody @Valid UserRoleUpdateRequest request) {
         return ApiResponse.<UserResponse>builder()
                 .result(userService.updateUserRoles(userId, request))
                 .build();
