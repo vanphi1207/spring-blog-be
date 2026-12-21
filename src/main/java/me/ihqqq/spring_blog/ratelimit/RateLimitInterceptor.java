@@ -27,6 +27,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             new Rule("login", "POST", "/auth/token", 10, Duration.ofMinutes(1), false),
             new Rule("register", "POST", "/users", 5, Duration.ofHours(1), false),
             new Rule("resend-verification", "POST", "/auth/resend-verification", 5, Duration.ofMinutes(10), false),
+            // Quên mật khẩu: chống spam email và dò token
+            new Rule("forgot-password", "POST", "/auth/forgot-password", 5, Duration.ofMinutes(10), false),
+            new Rule("reset-password", "POST", "/auth/reset-password", 10, Duration.ofMinutes(10), false),
             new Rule("avatar-signature", "GET", "/users/my-profile/avatar/signature", 20, Duration.ofHours(1), true),
             new Rule("thumbnail-signature", "GET", "/posts/thumbnail/signature", 30, Duration.ofHours(1), true)
     );

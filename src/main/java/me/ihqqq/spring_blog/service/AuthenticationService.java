@@ -30,6 +30,8 @@ import org.springframework.util.CollectionUtils;
 
 import java.text.ParseException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.StringJoiner;
@@ -161,7 +163,27 @@ public class AuthenticationService {
         if(invalidatedTokenRepository.existsById(signedJWT.getJWTClaimsSet().getJWTID()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
+        // Token phát hành trước lần đổi mật khẩu gần nhất (ví dụ vừa đặt lại mật khẩu) không còn hợp lệ
+        if (issuedBeforePasswordChange(claims))
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+
         return signedJWT;
+    }
+
+    private boolean issuedBeforePasswordChange(JWTClaimsSet claims) {
+        Date issueTime = claims.getIssueTime();
+        if (issueTime == null) {
+            return true; // token do hệ thống phát hành luôn có thời điểm phát hành
+        }
+
+        return userRepository.findPasswordChangedAtByUsername(claims.getSubject())
+                .map(changedAt -> {
+                    LocalDateTime issuedAt = LocalDateTime.ofInstant(issueTime.toInstant(), ZoneId.systemDefault());
+                    // iat trong JWT chỉ chính xác đến giây, nên so sánh theo giây: phiên đăng nhập mới
+                    // ngay sau khi đổi mật khẩu (cùng giây) không bị từ chối nhầm
+                    return issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS));
+                })
+                .orElse(false);
     }
 
 

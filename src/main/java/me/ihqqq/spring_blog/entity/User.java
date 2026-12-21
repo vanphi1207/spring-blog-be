@@ -5,6 +5,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 @Entity
@@ -35,6 +36,9 @@ public class User extends BaseEntity {
     Set<Role> roles;
 
     boolean emailVerified = false;
+
+    // Token phát hành trước thời điểm này không còn hiệu lực (đặt lại mật khẩu sẽ đá các phiên cũ ra)
+    LocalDateTime passwordChangedAt;
 
 
 

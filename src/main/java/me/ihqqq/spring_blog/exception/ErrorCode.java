@@ -61,6 +61,8 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(1045, "Invalid username or password", HttpStatus.UNAUTHORIZED),
     INVALID_CURRENT_PASSWORD(1047, "Current password is incorrect", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS(1048, "Too many requests, please try again later", HttpStatus.TOO_MANY_REQUESTS),
+    INVALID_RESET_TOKEN(1052, "Password reset link is invalid or has expired", HttpStatus.BAD_REQUEST),
+    PASSWORD_REQUIRED(1053, "Password is required", HttpStatus.BAD_REQUEST),
 
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),

@@ -17,6 +17,7 @@ import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.UserMapper;
 import me.ihqqq.spring_blog.repository.CommentRepository;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
+import me.ihqqq.spring_blog.repository.PasswordResetTokenRepository;
 import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.RoleRepository;
 import me.ihqqq.spring_blog.validator.CloudinaryUrlValidator;
@@ -46,6 +47,7 @@ public class UserService {
     PostLikeRepository postLikeRepository;
     CommentRepository commentRepository;
     EmailVerificationTokenRepository emailVerificationTokenRepository;
+    PasswordResetTokenRepository passwordResetTokenRepository;
 
     /**
      * Đăng ký tài khoản mới -> gửi email xác thực
@@ -178,8 +180,9 @@ public class UserService {
         commentRepository.bulkDeleteRepliesByAuthorId(id);
         commentRepository.bulkDeleteByAuthorId(id);
 
-        // 4. Token xác thực email còn sót
+        // 4. Token xác thực email và token đặt lại mật khẩu còn sót
         emailVerificationTokenRepository.deleteByUserId(id);
+        passwordResetTokenRepository.deleteByUserId(id);
 
         // 5. Cuối cùng xóa user (Hibernate tự dọn bảng nối user_roles)
         userRepository.deleteById(id);

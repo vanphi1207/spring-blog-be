@@ -47,6 +47,8 @@ public class SecurityConfig {
             "/auth/logout",
             "/auth/refresh",
             "/auth/resend-verification",
+            "/auth/forgot-password",
+            "/auth/reset-password",
     };
 
     private final CustomJwtDecoder customJwtDecoder;

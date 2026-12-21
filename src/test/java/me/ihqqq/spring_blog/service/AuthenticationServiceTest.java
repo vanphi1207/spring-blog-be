@@ -3,6 +3,7 @@ package me.ihqqq.spring_blog.service;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import me.ihqqq.spring_blog.dto.request.AuthenticationRequest;
+import me.ihqqq.spring_blog.dto.request.IntrospectRequest;
 import me.ihqqq.spring_blog.dto.request.LogoutRequest;
 import me.ihqqq.spring_blog.dto.request.RefreshRequest;
 import me.ihqqq.spring_blog.entity.InvalidatedToken;
@@ -23,6 +24,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Date;
 import java.util.Optional;
 import java.util.Set;
@@ -209,5 +212,52 @@ class AuthenticationServiceTest {
 
         assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
                 .isEqualTo(ErrorCode.UNAUTHENTICATED);
+    }
+
+    // ------------------------------------------------------------------ đổi mật khẩu đá phiên cũ
+
+    private static LocalDateTime issuedAtOf(String token) throws Exception {
+        return LocalDateTime.ofInstant(claimsOf(token).getIssueTime().toInstant(), ZoneId.systemDefault());
+    }
+
+    private boolean isValid(String token) throws Exception {
+        return service.introspect(IntrospectRequest.builder().token(token).build()).isValid();
+    }
+
+    @Test
+    void tokenIssuedBeforeAPasswordChangeIsRejectedForAccessAndRefresh() throws Exception {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        String token = service.authenticate(login("alice", PASSWORD)).getToken();
+        assertThat(isValid(token)).isTrue();
+
+        // mật khẩu được đặt lại sau khi token này được phát hành
+        when(userRepository.findPasswordChangedAtByUsername("alice"))
+                .thenReturn(Optional.of(issuedAtOf(token).plusSeconds(5)));
+
+        assertThat(isValid(token)).isFalse();
+        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
+                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+    }
+
+    @Test
+    void tokenIssuedAfterTheLastPasswordChangeStillWorks() throws Exception {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        String token = service.authenticate(login("alice", PASSWORD)).getToken();
+        when(userRepository.findPasswordChangedAtByUsername("alice"))
+                .thenReturn(Optional.of(issuedAtOf(token).minusHours(1)));
+
+        assertThat(isValid(token)).isTrue();
+        assertThat(service.refreshToken(RefreshRequest.builder().token(token).build()).isAuthenticated()).isTrue();
+    }
+
+    @Test
+    void sessionStartedInTheSameSecondAsThePasswordChangeIsNotLockedOut() throws Exception {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        String token = service.authenticate(login("alice", PASSWORD)).getToken();
+        // iat chỉ chính xác đến giây: đổi mật khẩu 0,5 giây sau mốc iat vẫn là cùng một giây
+        when(userRepository.findPasswordChangedAtByUsername("alice"))
+                .thenReturn(Optional.of(issuedAtOf(token).plusNanos(500_000_000)));
+
+        assertThat(isValid(token)).isTrue();
     }
 }

@@ -4,6 +4,7 @@ import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.repository.CommentRepository;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
+import me.ihqqq.spring_blog.repository.PasswordResetTokenRepository;
 import me.ihqqq.spring_blog.repository.PostLikeRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -38,6 +39,7 @@ class UserServiceDeleteTest {
     @Mock PostLikeRepository postLikeRepository;
     @Mock CommentRepository commentRepository;
     @Mock EmailVerificationTokenRepository emailVerificationTokenRepository;
+    @Mock PasswordResetTokenRepository passwordResetTokenRepository;
 
     @InjectMocks UserService userService;
 
@@ -67,13 +69,14 @@ class UserServiceDeleteTest {
         userService.deleteUserById("u2");
 
         InOrder order = inOrder(postService, postLikeRepository, commentRepository,
-                emailVerificationTokenRepository, userRepository);
+                emailVerificationTokenRepository, passwordResetTokenRepository, userRepository);
         order.verify(postService).deleteAllByAuthorId("u2");
         order.verify(postLikeRepository).deleteAllByUserId("u2");
         order.verify(commentRepository).bulkDeleteRepliesByParentIds(List.of("c1", "c2"));
         order.verify(commentRepository).bulkDeleteRepliesByAuthorId("u2");
         order.verify(commentRepository).bulkDeleteByAuthorId("u2");
         order.verify(emailVerificationTokenRepository).deleteByUserId("u2");
+        order.verify(passwordResetTokenRepository).deleteByUserId("u2");
         order.verify(userRepository).deleteById("u2");
     }
 
@@ -98,7 +101,7 @@ class UserServiceDeleteTest {
                 .isEqualTo(ErrorCode.CANNOT_DELETE_SELF);
 
         verifyNoInteractions(postService, postLikeRepository, commentRepository,
-                emailVerificationTokenRepository);
+                emailVerificationTokenRepository, passwordResetTokenRepository);
         verify(userRepository, never()).deleteById(anyString());
     }
 
@@ -110,6 +113,6 @@ class UserServiceDeleteTest {
                 .isEqualTo(ErrorCode.USER_NOT_FOUND);
 
         verifyNoInteractions(postService, postLikeRepository, commentRepository,
-                emailVerificationTokenRepository);
+                emailVerificationTokenRepository, passwordResetTokenRepository);
     }
 }

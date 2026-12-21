@@ -11,6 +11,7 @@ import me.ihqqq.spring_blog.dto.response.AuthenticationResponse;
 import me.ihqqq.spring_blog.dto.response.IntrospectResponse;
 import me.ihqqq.spring_blog.service.AuthenticationService;
 import me.ihqqq.spring_blog.service.EmailVerificationService;
+import me.ihqqq.spring_blog.service.PasswordResetService;
 import org.springframework.web.bind.annotation.*;
 
 import java.text.ParseException;
@@ -23,6 +24,7 @@ public class AuthenticationController {
 
     AuthenticationService authenticationService;
     EmailVerificationService emailVerificationService;
+    PasswordResetService passwordResetService;
 
     @PostMapping("/token")
     ApiResponse<AuthenticationResponse> authenticate(@RequestBody AuthenticationRequest request)
@@ -78,6 +80,28 @@ public class AuthenticationController {
         emailVerificationService.resendVerificationEmail(request.getEmail());
         return ApiResponse.<Void>builder()
                 .message("If the email is registered and not yet verified, a verification email has been sent.")
+                .build();
+    }
+
+    /**
+     * Quên mật khẩu: gửi link đặt lại mật khẩu về email (nếu email có tài khoản)
+     */
+    @PostMapping("/forgot-password")
+    ApiResponse<Void> forgotPassword(@RequestBody @Valid ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.getEmail());
+        return ApiResponse.<Void>builder()
+                .message("If the email is registered, a password reset link has been sent.")
+                .build();
+    }
+
+    /**
+     * Đặt mật khẩu mới bằng token trong link email
+     */
+    @PostMapping("/reset-password")
+    ApiResponse<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
+        return ApiResponse.<Void>builder()
+                .message("Password has been reset successfully, you can now log in")
                 .build();
     }
 

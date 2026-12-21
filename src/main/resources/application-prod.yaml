@@ -10,3 +10,7 @@ spring:
     hibernate:
       ddl-auto: validate
     show-sql: false
+
+app:
+  # Bắt buộc khai báo ở prod (không có giá trị mặc định): link trong email đặt lại mật khẩu trỏ về đây
+  frontend-url: ${FRONTEND_URL}
