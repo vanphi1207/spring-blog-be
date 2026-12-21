@@ -63,4 +63,18 @@ class PageableUtilsTest {
         assertThat(errorCodeOf(() -> PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS)))
                 .isEqualTo(ErrorCode.INVALID_SORT_FIELD);
     }
+
+    @Test
+    void usersCanBeSortedByProfileFieldsButNeverByPasswordOrRoles() {
+        Pageable byName = PageRequest.of(0, 10, Sort.by("username"));
+        Pageable byPassword = PageRequest.of(0, 10, Sort.by("password"));
+        Pageable byRole = PageRequest.of(0, 10, Sort.by("roles.name"));
+
+        assertThatCode(() -> PageableUtils.validateSort(byName, PageableUtils.USER_SORT_FIELDS))
+                .doesNotThrowAnyException();
+        assertThat(errorCodeOf(() -> PageableUtils.validateSort(byPassword, PageableUtils.USER_SORT_FIELDS)))
+                .isEqualTo(ErrorCode.INVALID_SORT_FIELD);
+        assertThat(errorCodeOf(() -> PageableUtils.validateSort(byRole, PageableUtils.USER_SORT_FIELDS)))
+                .isEqualTo(ErrorCode.INVALID_SORT_FIELD);
+    }
 }

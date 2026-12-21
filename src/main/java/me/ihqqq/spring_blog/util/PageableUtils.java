@@ -15,6 +15,9 @@ public final class PageableUtils {
 
     public static final Set<String> COMMENT_SORT_FIELDS = Set.of("createdAt", "updatedAt");
 
+    public static final Set<String> USER_SORT_FIELDS =
+            Set.of("createdAt", "updatedAt", "username", "email", "firstName", "lastName");
+
     private static final int MAX_SORT_ORDERS = 3;
 
     private PageableUtils() {}

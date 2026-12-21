@@ -10,12 +10,16 @@ import me.ihqqq.spring_blog.dto.request.UserRoleUpdateRequest;
 import me.ihqqq.spring_blog.dto.request.UserUpdateRequest;
 import me.ihqqq.spring_blog.dto.response.ApiResponse;
 import me.ihqqq.spring_blog.dto.response.AvatarSignatureResponse;
+import me.ihqqq.spring_blog.dto.response.PageResponse;
 import me.ihqqq.spring_blog.dto.response.UserResponse;
 import me.ihqqq.spring_blog.service.CloudinaryService;
 import me.ihqqq.spring_blog.service.UserService;
+import me.ihqqq.spring_blog.util.PageableUtils;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/users")
@@ -72,10 +76,13 @@ public class UserController {
 
 
     @GetMapping
-    ApiResponse<List<UserResponse>> getAllUsers() {
-        ApiResponse<List<UserResponse>> response = new ApiResponse<>();
-        response.setResult(userService.getAllUsers());
-        return response;
+    ApiResponse<PageResponse<UserResponse>> getAllUsers(
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        PageableUtils.validateSort(pageable, PageableUtils.USER_SORT_FIELDS);
+        return ApiResponse.<PageResponse<UserResponse>>builder()
+                .result(PageResponse.of(userService.getAllUsers(pageable)))
+                .build();
     }
 
     @GetMapping("/{userId}")
