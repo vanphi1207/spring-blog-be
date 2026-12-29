@@ -34,6 +34,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Objects;
+import java.util.stream.Stream;
 import java.util.StringJoiner;
 import java.util.UUID;
 
@@ -170,27 +172,29 @@ public class AuthenticationService {
         if(invalidatedTokenRepository.existsById(signedJWT.getJWTClaimsSet().getJWTID()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
-        // Token phát hành trước lần đổi mật khẩu gần nhất (ví dụ vừa đặt lại mật khẩu) không còn hợp lệ
-        if (issuedBeforePasswordChange(claims))
+        // User đã bị xóa, hoặc token phát hành trước lần đổi mật khẩu / đổi quyền gần nhất
+        if (isSessionRevoked(claims))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
         return signedJWT;
     }
 
-    private boolean issuedBeforePasswordChange(JWTClaimsSet claims) {
+    private boolean isSessionRevoked(JWTClaimsSet claims) {
         Date issueTime = claims.getIssueTime();
         if (issueTime == null) {
             return true; // token do hệ thống phát hành luôn có thời điểm phát hành
         }
+        LocalDateTime issuedAt = LocalDateTime.ofInstant(issueTime.toInstant(), ZoneId.systemDefault());
 
-        return userRepository.findPasswordChangedAtByUsername(claims.getSubject())
-                .map(changedAt -> {
-                    LocalDateTime issuedAt = LocalDateTime.ofInstant(issueTime.toInstant(), ZoneId.systemDefault());
-                    // iat trong JWT chỉ chính xác đến giây, nên so sánh theo giây: phiên đăng nhập mới
-                    // ngay sau khi đổi mật khẩu (cùng giây) không bị từ chối nhầm
-                    return issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS));
-                })
-                .orElse(false);
+        // Không tìm thấy user nghĩa là tài khoản đã bị xóa -> từ chối.
+        // createdAt chặn trường hợp username bị xóa rồi được đăng ký lại: token cũ không dùng được cho tài khoản mới
+        return userRepository.findSessionStateByUsername(claims.getSubject())
+                .map(state -> Stream.of(state.createdAt(), state.passwordChangedAt(), state.rolesChangedAt())
+                        .filter(Objects::nonNull)
+                        // iat trong JWT chỉ chính xác đến giây, nên so sánh theo giây: phiên đăng nhập mới
+                        // ngay sau thay đổi (cùng giây) không bị từ chối nhầm
+                        .anyMatch(changedAt -> issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS))))
+                .orElse(true);
     }
 
 

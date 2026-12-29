@@ -11,6 +11,7 @@ import me.ihqqq.spring_blog.entity.Role;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.repository.InvalidatedTokenRepository;
+import me.ihqqq.spring_blog.repository.SessionState;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,14 @@ class AuthenticationServiceTest {
         alice.setEmailVerified(true);
         alice.setRoles(Set.of(role));
         clearInvocations(passwordEncoder);
+
+        givenSessionState(LocalDateTime.now().minusDays(1), null, null);
+    }
+
+    private void givenSessionState(LocalDateTime createdAt, LocalDateTime passwordChangedAt,
+                                   LocalDateTime rolesChangedAt) {
+        when(userRepository.findSessionStateByUsername("alice"))
+                .thenReturn(Optional.of(new SessionState(createdAt, passwordChangedAt, rolesChangedAt)));
     }
 
     private static AuthenticationRequest login(String username, String password) {
@@ -231,8 +240,7 @@ class AuthenticationServiceTest {
         assertThat(isValid(token)).isTrue();
 
         // mật khẩu được đặt lại sau khi token này được phát hành
-        when(userRepository.findPasswordChangedAtByUsername("alice"))
-                .thenReturn(Optional.of(issuedAtOf(token).plusSeconds(5)));
+        givenSessionState(issuedAtOf(token).minusDays(1), issuedAtOf(token).plusSeconds(5), null);
 
         assertThat(isValid(token)).isFalse();
         assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
@@ -243,8 +251,7 @@ class AuthenticationServiceTest {
     void tokenIssuedAfterTheLastPasswordChangeStillWorks() throws Exception {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
         String token = service.authenticate(login("alice", PASSWORD)).getToken();
-        when(userRepository.findPasswordChangedAtByUsername("alice"))
-                .thenReturn(Optional.of(issuedAtOf(token).minusHours(1)));
+        givenSessionState(issuedAtOf(token).minusDays(1), issuedAtOf(token).minusHours(1), null);
 
         assertThat(isValid(token)).isTrue();
         assertThat(service.refreshToken(RefreshRequest.builder().token(token).build()).isAuthenticated()).isTrue();
@@ -255,8 +262,7 @@ class AuthenticationServiceTest {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
         String token = service.authenticate(login("alice", PASSWORD)).getToken();
         // iat chỉ chính xác đến giây: đổi mật khẩu 0,5 giây sau mốc iat vẫn là cùng một giây
-        when(userRepository.findPasswordChangedAtByUsername("alice"))
-                .thenReturn(Optional.of(issuedAtOf(token).plusNanos(500_000_000)));
+        givenSessionState(issuedAtOf(token).minusDays(1), issuedAtOf(token).plusNanos(500_000_000), null);
 
         assertThat(isValid(token)).isTrue();
     }
@@ -270,5 +276,36 @@ class AuthenticationServiceTest {
         assertThat(claims.getSubject()).isEqualTo("alice");
         assertThat(claims.getDateClaim("refresh_exp")).isAfter(claims.getExpirationTime());
         assertThat(isValid(response.getToken())).isTrue();
+    }
+
+    // ------------------------------------------------------------------ xóa user / đổi quyền
+
+    private String loginAlice() throws Exception {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        return service.authenticate(login("alice", PASSWORD)).getToken();
+    }
+
+    @Test
+    void tokenOfADeletedUserIsRejected() throws Exception {
+        String token = loginAlice();
+        when(userRepository.findSessionStateByUsername("alice")).thenReturn(Optional.empty());
+
+        assertThat(isValid(token)).isFalse();
+    }
+
+    @Test
+    void tokenIssuedBeforeARoleChangeIsRejected() throws Exception {
+        String token = loginAlice();
+        givenSessionState(issuedAtOf(token).minusDays(1), null, issuedAtOf(token).plusSeconds(5));
+
+        assertThat(isValid(token)).isFalse();
+    }
+
+    @Test
+    void oldTokenDoesNotWorkForANewAccountWithTheSameUsername() throws Exception {
+        String token = loginAlice();
+        givenSessionState(issuedAtOf(token).plusSeconds(5), null, null);
+
+        assertThat(isValid(token)).isFalse();
     }
 }

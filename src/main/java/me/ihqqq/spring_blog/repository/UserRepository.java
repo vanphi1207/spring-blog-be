@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Repository
@@ -15,7 +14,9 @@ public interface UserRepository extends JpaRepository<User, String> {
     boolean existsByEmail(String email);
     Optional<User> findByEmail(String email);
 
-    // Chỉ lấy một cột (không load cả user) vì được gọi cho mỗi request có token. Rỗng nếu chưa từng đổi mật khẩu
-    @Query("SELECT u.passwordChangedAt FROM User u WHERE u.username = :username")
-    Optional<LocalDateTime> findPasswordChangedAtByUsername(@Param("username") String username);
+    @Query("""
+            SELECT new me.ihqqq.spring_blog.repository.SessionState(u.createdAt, u.passwordChangedAt, u.rolesChangedAt)
+            FROM User u WHERE u.username = :username
+            """)
+    Optional<SessionState> findSessionStateByUsername(@Param("username") String username);
 }

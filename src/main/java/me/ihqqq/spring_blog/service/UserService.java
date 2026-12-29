@@ -37,6 +37,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -135,13 +137,23 @@ public class UserService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public UserResponse updateUserRoles(String id, UserRoleUpdateRequest request) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
-        var roles = roleRepository.findAllById(request.getRoles());
-        user.setRoles(new HashSet<>(roles));
+        var roles = new HashSet<>(roleRepository.findAllById(request.getRoles()));
+        // Chỉ đá phiên khi quyền thực sự thay đổi
+        if (!roleNames(user.getRoles()).equals(roleNames(roles))) {
+            user.setRolesChangedAt(LocalDateTime.now());
+        }
+        user.setRoles(roles);
+
         return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    private static Set<String> roleNames(Set<Role> roles) {
+        return roles == null ? Set.of() : roles.stream().map(Role::getName).collect(Collectors.toSet());
     }
 
     //Chỉ cập nhật bio, avatarUrl chỉ được set qua updateAvatarUrl()

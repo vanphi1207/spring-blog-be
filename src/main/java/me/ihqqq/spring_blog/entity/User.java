@@ -40,6 +40,9 @@ public class User extends BaseEntity {
     // Token phát hành trước thời điểm này không còn hiệu lực (đặt lại mật khẩu sẽ đá các phiên cũ ra)
     LocalDateTime passwordChangedAt;
 
+    // Đổi quyền thì token cũ (đang mang scope cũ) không còn hiệu lực
+    LocalDateTime rolesChangedAt;
+
 
 
 }
