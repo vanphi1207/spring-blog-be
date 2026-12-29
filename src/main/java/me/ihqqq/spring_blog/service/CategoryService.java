@@ -11,7 +11,6 @@ import me.ihqqq.spring_blog.entity.Category;
 import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.CategoryMapper;
-import me.ihqqq.spring_blog.mapper.PostMapper;
 import me.ihqqq.spring_blog.repository.CategoryRepository;
 import me.ihqqq.spring_blog.repository.PostRepository;
 import me.ihqqq.spring_blog.util.SlugUtils;
@@ -32,7 +31,7 @@ public class CategoryService {
     CategoryRepository categoryRepository;
     PostRepository postRepository;
     CategoryMapper categoryMapper;
-    PostMapper postMapper;
+    PostSummaryAssembler postSummaryAssembler;
 
     /**
      * Lấy tất cả categories kèm số lượng published posts. (public endpoint)
@@ -63,8 +62,8 @@ public class CategoryService {
         if (!categoryRepository.findBySlug(categorySlug).isPresent()) {
             throw new AppException(ErrorCode.CATEGORY_NOT_FOUND);
         }
-        return postRepository.findPublishedByCategorySlug(categorySlug, pageable)
-                .map(postMapper::toPostSummaryResponse);
+        return postSummaryAssembler.toPage(
+                postRepository.findPublishedByCategorySlug(categorySlug, pageable));
     }
 
     /**

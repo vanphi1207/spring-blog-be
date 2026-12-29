@@ -10,7 +10,6 @@ import me.ihqqq.spring_blog.dto.response.TagResponse;
 import me.ihqqq.spring_blog.entity.Tag;
 import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
-import me.ihqqq.spring_blog.mapper.PostMapper;
 import me.ihqqq.spring_blog.mapper.TagMapper;
 import me.ihqqq.spring_blog.repository.PostRepository;
 import me.ihqqq.spring_blog.repository.TagRepository;
@@ -32,7 +31,7 @@ public class TagService {
     TagRepository tagRepository;
     PostRepository postRepository;
     TagMapper tagMapper;
-    PostMapper postMapper;
+    PostSummaryAssembler postSummaryAssembler;
 
     /**
      * Lấy tất cả tags kèm số lượng published posts. (public endpoint)
@@ -57,12 +56,13 @@ public class TagService {
     /**
      * Lấy danh sách published posts của một tag (theo slug). (public endpoint)
      */
+    @Transactional(readOnly = true)
     public Page<PostSummaryResponse> getPostsByTag(String tagSlug, Pageable pageable) {
         if(!tagRepository.findBySlug(tagSlug).isPresent()) {
             throw new AppException(ErrorCode.TAG_NOT_FOUND);
         }
-        return postRepository.findPublishedByTagSlug(tagSlug, pageable)
-                .map(postMapper::toPostSummaryResponse);
+        return postSummaryAssembler.toPage(
+                postRepository.findPublishedByTagSlug(tagSlug, pageable));
     }
 
     /**

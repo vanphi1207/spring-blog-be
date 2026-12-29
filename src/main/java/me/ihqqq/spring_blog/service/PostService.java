@@ -35,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -52,12 +51,13 @@ public class PostService {
     CommentRepository commentRepository;
     CloudinaryUrlValidator cloudinaryUrlValidator;
     PostMapper postMapper;
+    PostSummaryAssembler postSummaryAssembler;
 
 
     @Transactional(readOnly = true)
     public Page<PostSummaryResponse> getPublishedPosts(Pageable pageable) {
         Page<Post> posts = postRepository.findByStatus(PostStatus.PUBLISHED, pageable);
-        return enrichPageSummary(posts);
+        return postSummaryAssembler.toPage(posts);
     }
 
     @Transactional
@@ -85,7 +85,7 @@ public class PostService {
             return getPublishedPosts(pageable);
         }
         Page<Post> posts = postRepository.searchPublished(keyword.trim(), pageable);
-        return enrichPageSummary(posts);
+        return postSummaryAssembler.toPage(posts);
     }
 
 
@@ -130,16 +130,7 @@ public class PostService {
             related = mutableRelated;
         }
 
-        List<String> relatedIds = related.stream().map(Post::getId).toList();
-        Map<String, Long> likeCountMap = postLikeRepository.getLikeCountMap(relatedIds);
-
-        return related.stream()
-                .map(p -> {
-                    PostSummaryResponse summary = postMapper.toPostSummaryResponse(p);
-                    summary.setLikeCount(likeCountMap.getOrDefault(p.getId(), 0L));
-                    return summary;
-                })
-                .toList();
+        return postSummaryAssembler.toList(related);
     }
 
 
@@ -243,7 +234,7 @@ public class PostService {
                 ? postRepository.findByAuthorIdAndStatus(author.getId(), status, pageable)
                 : postRepository.findByAuthorId(author.getId(), pageable);
 
-        return enrichPageSummary(posts);
+        return postSummaryAssembler.toPage(posts);
     }
 
 
@@ -263,7 +254,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public Page<PostSummaryResponse> getAllPosts(Pageable pageable) {
         Page<Post> posts = postRepository.findAll(pageable);
-        return enrichPageSummary(posts);
+        return postSummaryAssembler.toPage(posts);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -300,19 +291,6 @@ public class PostService {
         commentRepository.bulkDeleteByPostId(postId);
         postRepository.deleteById(postId);
     }
-
-    private Page<PostSummaryResponse> enrichPageSummary(Page<Post> posts) {
-        List<String> postIds = posts.map(Post::getId).toList();
-
-        Map<String, Long> likeCountMap = postLikeRepository.getLikeCountMap(postIds);
-
-        return posts.map(post -> {
-            PostSummaryResponse summary = postMapper.toPostSummaryResponse(post);
-            summary.setLikeCount(likeCountMap.getOrDefault(post.getId(), 0L));
-            return summary;
-        });
-    }
-
 
     private PostResponse enrichResponse(PostResponse response, String postId) {
         response.setLikeCount(postLikeRepository.countByPostId(postId));
