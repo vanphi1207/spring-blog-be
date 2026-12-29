@@ -5,6 +5,7 @@ import me.ihqqq.spring_blog.dto.request.UserUpdateRequest;
 import me.ihqqq.spring_blog.dto.response.AuthenticationResponse;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.ErrorCode;
+import me.ihqqq.spring_blog.repository.PasswordResetTokenRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,7 @@ class UserServiceChangePasswordTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock EmailService emailService;
     @Mock AuthenticationService authenticationService;
+    @Mock PasswordResetTokenRepository passwordResetTokenRepository;
 
     @InjectMocks UserService userService;
 
@@ -80,6 +82,7 @@ class UserServiceChangePasswordTest {
         assertThat(alice.getPasswordChangedAt())
                 .isBetween(LocalDateTime.now().minusSeconds(10), LocalDateTime.now().plusSeconds(10));
         verify(emailService).sendPasswordChangedEmail("alice@example.com", "alice");
+        verify(passwordResetTokenRepository).deleteByUserId("u1");
 
         // phải lưu mật khẩu mới trước rồi mới cấp token mới
         InOrder order = inOrder(userRepository, authenticationService);
@@ -99,7 +102,7 @@ class UserServiceChangePasswordTest {
         assertThat(alice.getPasswordChangedAt()).isNull();
         verify(userRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
-        verifyNoInteractions(authenticationService, emailService);
+        verifyNoInteractions(authenticationService, emailService, passwordResetTokenRepository);
     }
 
     @Test

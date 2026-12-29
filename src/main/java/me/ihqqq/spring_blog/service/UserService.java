@@ -125,6 +125,8 @@ public class UserService {
         // Mọi token phát hành trước thời điểm này (kể cả refresh token) bị từ chối
         user.setPasswordChangedAt(LocalDateTime.now());
         userRepository.save(user);
+        // Link đặt lại mật khẩu đã gửi trước đó không được dùng nữa
+        passwordResetTokenRepository.deleteByUserId(user.getId());
 
         // Báo cho chủ tài khoản biết, phòng trường hợp người khác đổi mật khẩu bằng phiên bị đánh cắp
         emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername());
