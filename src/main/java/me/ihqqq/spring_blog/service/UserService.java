@@ -5,10 +5,13 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import me.ihqqq.spring_blog.constant.PredefinedRole;
+import com.nimbusds.jose.JOSEException;
+import me.ihqqq.spring_blog.dto.request.ChangePasswordRequest;
 import me.ihqqq.spring_blog.dto.request.UserCreationRequest;
 import me.ihqqq.spring_blog.dto.request.UserProfileUpdateRequest;
 import me.ihqqq.spring_blog.dto.request.UserRoleUpdateRequest;
 import me.ihqqq.spring_blog.dto.request.UserUpdateRequest;
+import me.ihqqq.spring_blog.dto.response.AuthenticationResponse;
 import me.ihqqq.spring_blog.dto.response.UserResponse;
 import me.ihqqq.spring_blog.entity.Role;
 import me.ihqqq.spring_blog.entity.User;
@@ -31,6 +34,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 
@@ -42,6 +46,8 @@ public class UserService {
     UserRepository userRepository;
     UserMapper userMapper;
     PasswordEncoder passwordEncoder;
+    EmailService emailService;
+    AuthenticationService authenticationService;
     RoleRepository roleRepository;
     EmailVerificationService emailVerificationService;
     PostService postService;
@@ -81,6 +87,12 @@ public class UserService {
 
     @PostAuthorize("returnObject.username == authentication.name")
     public UserResponse updateUser(String id, UserUpdateRequest request) {
+        // Đổi mật khẩu đã chuyển sang changeMyPassword (đá phiên cũ và cấp token mới).
+        // Từ chối rõ ràng thay vì lặng lẽ bỏ qua để client cũ không tưởng đã đổi được mật khẩu.
+        if (request.getPassword() != null || request.getCurrentPassword() != null) {
+            throw new AppException(ErrorCode.USE_CHANGE_PASSWORD_ENDPOINT);
+        }
+
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
@@ -89,20 +101,35 @@ public class UserService {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
 
-        // Đổi mật khẩu phải xác nhận mật khẩu hiện tại (chặn người cầm được token đổi mật khẩu luôn)
-        boolean changingPassword = request.getPassword() != null;
-        if (changingPassword
-                && (request.getCurrentPassword() == null
-                || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword()))) {
+        userMapper.updateUser(user, request);
+
+        return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    /**
+     * Đổi mật khẩu của chính mình. Mọi phiên đăng nhập cũ (kể cả của kẻ đang giữ token bị đánh cắp) bị đá ra;
+     * phiên hiện tại nhận ngay một token mới nên người dùng không phải đăng nhập lại.
+     */
+    @Transactional
+    public AuthenticationResponse changeMyPassword(ChangePasswordRequest request) throws JOSEException {
+        String name = SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByUsername(name)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        // Phải xác nhận mật khẩu hiện tại (chặn người cầm được token đổi mật khẩu luôn)
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.INVALID_CURRENT_PASSWORD);
         }
 
-        userMapper.updateUser(user, request);
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        // Mọi token phát hành trước thời điểm này (kể cả refresh token) bị từ chối
+        user.setPasswordChangedAt(LocalDateTime.now());
+        userRepository.save(user);
 
-        if (changingPassword) {
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-        }
-        return userMapper.toUserResponse(userRepository.save(user));
+        // Báo cho chủ tài khoản biết, phòng trường hợp người khác đổi mật khẩu bằng phiên bị đánh cắp
+        emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername());
+
+        return authenticationService.issueToken(user);
     }
 
     @PreAuthorize("hasRole('ADMIN')")

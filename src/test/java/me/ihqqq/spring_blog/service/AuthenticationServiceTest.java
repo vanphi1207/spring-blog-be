@@ -260,4 +260,15 @@ class AuthenticationServiceTest {
 
         assertThat(isValid(token)).isTrue();
     }
+
+    @Test
+    void issueTokenCreatesAnAuthenticatedValidTokenForTheGivenUser() throws Exception {
+        var response = service.issueToken(alice);
+
+        assertThat(response.isAuthenticated()).isTrue();
+        JWTClaimsSet claims = claimsOf(response.getToken());
+        assertThat(claims.getSubject()).isEqualTo("alice");
+        assertThat(claims.getDateClaim("refresh_exp")).isAfter(claims.getExpirationTime());
+        assertThat(isValid(response.getToken())).isTrue();
+    }
 }

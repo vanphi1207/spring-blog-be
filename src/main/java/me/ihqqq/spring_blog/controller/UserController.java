@@ -4,11 +4,14 @@ import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import com.nimbusds.jose.JOSEException;
+import me.ihqqq.spring_blog.dto.request.ChangePasswordRequest;
 import me.ihqqq.spring_blog.dto.request.UserCreationRequest;
 import me.ihqqq.spring_blog.dto.request.UserProfileUpdateRequest;
 import me.ihqqq.spring_blog.dto.request.UserRoleUpdateRequest;
 import me.ihqqq.spring_blog.dto.request.UserUpdateRequest;
 import me.ihqqq.spring_blog.dto.response.ApiResponse;
+import me.ihqqq.spring_blog.dto.response.AuthenticationResponse;
 import me.ihqqq.spring_blog.dto.response.AvatarSignatureResponse;
 import me.ihqqq.spring_blog.dto.response.PageResponse;
 import me.ihqqq.spring_blog.dto.response.UserResponse;
@@ -104,6 +107,18 @@ public class UserController {
     ApiResponse<UserResponse> getMyInfo() {
         return ApiResponse.<UserResponse>builder()
                 .result(userService.getMyInfo())
+                .build();
+    }
+
+    /**
+     * Đổi mật khẩu của chính mình. Các phiên cũ bị vô hiệu; phản hồi chứa token mới cho phiên hiện tại,
+     * frontend phải thay token đang lưu bằng token này.
+     */
+    @PutMapping("/my-password")
+    ApiResponse<AuthenticationResponse> changeMyPassword(@RequestBody @Valid ChangePasswordRequest request)
+            throws JOSEException {
+        return ApiResponse.<AuthenticationResponse>builder()
+                .result(userService.changeMyPassword(request))
                 .build();
     }
 

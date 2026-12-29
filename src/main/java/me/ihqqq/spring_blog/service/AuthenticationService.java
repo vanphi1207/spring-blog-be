@@ -86,6 +86,14 @@ public class AuthenticationService {
         if(!user.isEmailVerified())
             throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
 
+        return issueToken(user);
+    }
+
+    /**
+     * Cấp một phiên đăng nhập mới (access token kèm mốc refresh mới) cho user đã được xác thực.
+     * Dùng khi đăng nhập và khi đổi mật khẩu (các phiên cũ bị vô hiệu nên cấp luôn token mới cho phiên hiện tại).
+     */
+    public AuthenticationResponse issueToken(User user) throws JOSEException {
         // Mốc cuối cùng token (và mọi token được refresh từ nó) còn dùng được để refresh
         Date refreshExpiry = new Date(Instant.now().plus(refreshableDuration, ChronoUnit.SECONDS).toEpochMilli());
         var token = generateToken(user, refreshExpiry);
@@ -94,7 +102,6 @@ public class AuthenticationService {
                 .token(token)
                 .authenticated(true)
                 .build();
-
     }
 
     public IntrospectResponse introspect(IntrospectRequest request)
