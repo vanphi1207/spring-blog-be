@@ -2,6 +2,7 @@ package me.ihqqq.spring_blog.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -16,9 +17,12 @@ import java.time.LocalDate;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UserCreationRequest {
 
-    @Size(min = 4, message = "USERNAME_INVALID")
+    @NotBlank(message = "USERNAME_REQUIRED")
+    @Size(min = 4, max = 30, message = "USERNAME_INVALID")
+    @Pattern(regexp = "^[A-Za-z0-9_]*$", message = "USERNAME_INVALID_CHARS")
     String username;
 
+    @NotBlank(message = "PASSWORD_REQUIRED")
     @Size(min = 8, message = "INVALID_PASSWORD")
     String password;
 

@@ -16,7 +16,7 @@ public enum ErrorCode {
     DATA_CONFLICT(1050, "The request conflicts with existing data", HttpStatus.CONFLICT),
     USER_EXISTED(1002, "User already existed", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1003, "User not found", HttpStatus.BAD_REQUEST),
-    USERNAME_INVALID(1004, "Username must be at least {min} characters", HttpStatus.BAD_REQUEST),
+    USERNAME_INVALID(1004, "Username must be between 4 and 30 characters", HttpStatus.BAD_REQUEST),
     INVALID_PASSWORD(1005, "Password must be at least {min} characters", HttpStatus.BAD_REQUEST),
     UNAUTHENTICATED(1006, "Unauthenticated", HttpStatus.UNAUTHORIZED),
     UNAUTHORIZED(1007, "You do not have permission", HttpStatus.FORBIDDEN),
@@ -64,6 +64,8 @@ public enum ErrorCode {
     INVALID_RESET_TOKEN(1052, "Password reset link is invalid or has expired", HttpStatus.BAD_REQUEST),
     PASSWORD_REQUIRED(1053, "Password is required", HttpStatus.BAD_REQUEST),
     USE_CHANGE_PASSWORD_ENDPOINT(1054, "Use PUT /users/my-password to change your password", HttpStatus.BAD_REQUEST),
+    USERNAME_REQUIRED(1055, "Username is required", HttpStatus.BAD_REQUEST),
+    USERNAME_INVALID_CHARS(1056, "Username may only contain letters, digits and underscores", HttpStatus.BAD_REQUEST),
 
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
