@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.ihqqq.spring_blog.entity.PasswordResetToken;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.AppException;
+import me.ihqqq.spring_blog.util.AfterCommit;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.ratelimit.RateLimiter;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
@@ -92,7 +93,7 @@ public class PasswordResetService {
         emailVerificationTokenRepository.deleteByUserId(user.getId());
 
         // Báo cho chủ tài khoản biết, phòng trường hợp người khác đã đặt lại mật khẩu
-        emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername());
+        AfterCommit.run(() -> emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername()));
 
         log.info("Password reset completed for user: {}", user.getUsername());
     }
@@ -115,7 +116,7 @@ public class PasswordResetService {
                 .expiresAt(LocalDateTime.now().plusMinutes(TOKEN_EXPIRY_MINUTES))
                 .build());
 
-        emailService.sendPasswordResetEmail(user.getEmail(), user.getUsername(), rawToken);
+        AfterCommit.run(() -> emailService.sendPasswordResetEmail(user.getEmail(), user.getUsername(), rawToken));
         log.info("Password reset email requested for user: {}", user.getUsername());
     }
 

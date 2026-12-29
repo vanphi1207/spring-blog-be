@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.ihqqq.spring_blog.entity.EmailVerificationToken;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.AppException;
+import me.ihqqq.spring_blog.util.AfterCommit;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.ratelimit.RateLimiter;
 import me.ihqqq.spring_blog.repository.EmailVerificationTokenRepository;
@@ -54,7 +55,7 @@ public class EmailVerificationService {
                 .build();
 
         emailVerificationTokenRepository.save(verificationToken);
-        emailService.sendVerificationEmail(user.getEmail(), user.getUsername(), rawToken);
+        AfterCommit.run(() -> emailService.sendVerificationEmail(user.getEmail(), user.getUsername(), rawToken));
 
         log.info("Verification email sent to user: {}", user.getUsername());
 

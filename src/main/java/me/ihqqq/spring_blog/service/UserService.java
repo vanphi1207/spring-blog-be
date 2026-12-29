@@ -16,6 +16,7 @@ import me.ihqqq.spring_blog.dto.response.UserResponse;
 import me.ihqqq.spring_blog.entity.Role;
 import me.ihqqq.spring_blog.entity.User;
 import me.ihqqq.spring_blog.exception.AppException;
+import me.ihqqq.spring_blog.util.AfterCommit;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.UserMapper;
 import me.ihqqq.spring_blog.repository.CommentRepository;
@@ -131,7 +132,7 @@ public class UserService {
         passwordResetTokenRepository.deleteByUserId(user.getId());
 
         // Báo cho chủ tài khoản biết, phòng trường hợp người khác đổi mật khẩu bằng phiên bị đánh cắp
-        emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername());
+        AfterCommit.run(() -> emailService.sendPasswordChangedEmail(user.getEmail(), user.getUsername()));
 
         return authenticationService.issueToken(user);
     }
