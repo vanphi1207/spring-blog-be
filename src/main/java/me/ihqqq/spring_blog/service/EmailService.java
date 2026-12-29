@@ -72,7 +72,7 @@ public class EmailService {
                   </div>
                 </body>
                 </html>
-                """.formatted(username, verifyUrl, verifyUrl);
+                """.formatted(HtmlUtils.htmlEscape(username), verifyUrl, verifyUrl);
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
