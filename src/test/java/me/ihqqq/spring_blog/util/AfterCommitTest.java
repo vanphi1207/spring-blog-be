@@ -49,4 +49,17 @@ class AfterCommitTest {
 
         assertThat(runs).hasValue(0);
     }
+
+    @Test
+    void aFailingActionDoesNotReachTheCaller() {
+        TransactionSynchronizationManager.initSynchronization();
+        AfterCommit.run(() -> {
+            throw new IllegalStateException("queue full");
+        });
+
+        org.assertj.core.api.Assertions.assertThatCode(() ->
+                        TransactionSynchronizationManager.getSynchronizations()
+                                .forEach(TransactionSynchronization::afterCommit))
+                .doesNotThrowAnyException();
+    }
 }
