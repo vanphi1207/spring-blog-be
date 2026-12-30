@@ -141,13 +141,6 @@ public class CategoryService {
     }
 
     private String generateUniqueSlug(String name) {
-        String baseSlug = SlugUtils.toSlug(name);
-        String slug = baseSlug;
-        int counter = 1;
-
-        while (categoryRepository.existsBySlug(slug)) {
-            slug = baseSlug + "-" + counter++;
-        }
-        return slug;
+        return SlugUtils.toUniqueSlug(name, "category", categoryRepository::existsBySlug);
     }
 }

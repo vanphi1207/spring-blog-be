@@ -1,6 +1,7 @@
 package me.ihqqq.spring_blog.util;
 
 import java.text.Normalizer;
+import java.util.function.Predicate;
 
 
 
@@ -20,8 +21,23 @@ public final class SlugUtils {
                 .replaceAll("[^a-z0-9\\s-]", "")
                 .trim()
                 .replaceAll("\\s+", "-")
-                .replaceAll("-+", "-");
+                .replaceAll("-+", "-")
+                .replaceAll("^-|-$", "");
 
+    }
+
+    public static String toUniqueSlug(String input, String fallback, Predicate<String> isTaken) {
+        String baseSlug = toSlug(input);
+        if (baseSlug.isEmpty()) {
+            baseSlug = fallback;
+        }
+
+        String slug = baseSlug;
+        int counter = 1;
+        while (isTaken.test(slug)) {
+            slug = baseSlug + "-" + counter++;
+        }
+        return slug;
     }
 
 }

@@ -43,6 +43,8 @@ import java.util.Set;
 @Slf4j
 public class PostService {
 
+    private static final Set<String> RESERVED_SLUGS = Set.of("search");
+
     PostRepository postRepository;
     UserRepository userRepository;
     CategoryRepository categoryRepository;
@@ -71,8 +73,6 @@ public class PostService {
 
         postRepository.incrementViewCount(post.getId());
 
-        // Entity trong bộ nhớ vẫn giữ số cũ (UPDATE chạy thẳng vào DB), nên cộng 1 trên DTO cho khớp lượt vừa tính.
-        // Tuyệt đối không sửa entity: nếu không Hibernate sẽ ghi đè lại bằng giá trị cũ khi commit.
         PostResponse response = postMapper.toPostResponse(post);
         response.setViewCount(response.getViewCount() + 1);
 
@@ -321,14 +321,7 @@ public class PostService {
     }
 
     private String generateUniqueSlug(String title) {
-        String baseSlug = SlugUtils.toSlug(title);
-        String slug = baseSlug;
-        int counter = 1;
-
-        while (postRepository.existsBySlug(slug)) {
-            slug = baseSlug + "-" + counter++;
-        }
-
-        return slug;
+        return SlugUtils.toUniqueSlug(title, "post",
+                slug -> RESERVED_SLUGS.contains(slug) || postRepository.existsBySlug(slug));
     }
 }

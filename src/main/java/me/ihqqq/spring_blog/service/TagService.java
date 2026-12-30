@@ -144,13 +144,6 @@ public class TagService {
     }
 
     private String generateUniqueSlug(String name) {
-        String baseSlug = SlugUtils.toSlug(name);
-        String slug = baseSlug;
-        int counter = 1;
-
-        while(tagRepository.existsBySlug(slug)) {
-            slug = baseSlug + "-" + counter++;
-        }
-        return slug;
+        return SlugUtils.toUniqueSlug(name, "tag", tagRepository::existsBySlug);
     }
 }
