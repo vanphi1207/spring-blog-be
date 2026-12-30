@@ -29,17 +29,12 @@ public class EmailService {
     String fromEmail;
 
     @NonFinal
-    @Value("${app.base-url}")
-    String baseUrl;
-
-    // Địa chỉ trang frontend, dùng để dựng link đặt lại mật khẩu (trang có form nhập mật khẩu mới)
-    @NonFinal
     @Value("${app.frontend-url}")
     String frontendUrl;
 
     @Async
     public void sendVerificationEmail(String toEmail, String username, String token) {
-        String verifyUrl = baseUrl + "/api/v1/auth/verify-email?token=" + token;
+        String verifyUrl = frontendUrl.replaceAll("/+$", "") + "/verify-email?token=" + token;
 
         String html = """
                 <!DOCTYPE html>

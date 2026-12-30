@@ -37,7 +37,6 @@ public class SecurityConfig {
             "/categories/*",
             "/categories/*/posts",
 
-            "/auth/verify-email",
     };
 
     private final String[] publicPostEndpoints = {
@@ -49,6 +48,7 @@ public class SecurityConfig {
             "/auth/resend-verification",
             "/auth/forgot-password",
             "/auth/reset-password",
+            "/auth/verify-email",
     };
 
     private final CustomJwtDecoder customJwtDecoder;

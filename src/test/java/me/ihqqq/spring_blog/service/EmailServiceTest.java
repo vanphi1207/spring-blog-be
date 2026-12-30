@@ -33,7 +33,6 @@ class EmailServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(emailService, "fromEmail", "no-reply@spring-blog.test");
-        ReflectionTestUtils.setField(emailService, "baseUrl", "http://localhost:8080");
         ReflectionTestUtils.setField(emailService, "frontendUrl", "http://localhost:5173");
 
         message = new MimeMessage(Session.getInstance(new Properties()));

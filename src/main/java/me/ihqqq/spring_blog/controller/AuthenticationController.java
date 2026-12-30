@@ -64,9 +64,9 @@ public class AuthenticationController {
     /**
      * User nhận link trong email -> xác thực tài khoản
      */
-    @GetMapping("/verify-email")
-    ApiResponse<Void> verifyEmail(@RequestParam String token) {
-        emailVerificationService.verifyEmail(token);
+    @PostMapping("/verify-email")
+    ApiResponse<Void> verifyEmail(@RequestBody @Valid VerifyEmailRequest request) {
+        emailVerificationService.verifyEmail(request.getToken());
         return ApiResponse.<Void>builder()
                 .message("Email verified successfully, you can now log in")
                 .build();
