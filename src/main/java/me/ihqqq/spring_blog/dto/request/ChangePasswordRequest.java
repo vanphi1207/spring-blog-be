@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import me.ihqqq.spring_blog.validator.PasswordBytes;
 
 @Data
 @NoArgsConstructor
@@ -21,5 +22,6 @@ public class ChangePasswordRequest {
 
     @NotBlank(message = "PASSWORD_REQUIRED")
     @Size(min = 8, message = "INVALID_PASSWORD")
+    @PasswordBytes
     String newPassword;
 }

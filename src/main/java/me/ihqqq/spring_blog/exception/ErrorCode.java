@@ -66,7 +66,7 @@ public enum ErrorCode {
     USE_CHANGE_PASSWORD_ENDPOINT(1054, "Use PUT /users/my-password to change your password", HttpStatus.BAD_REQUEST),
     USERNAME_REQUIRED(1055, "Username is required", HttpStatus.BAD_REQUEST),
     USERNAME_INVALID_CHARS(1056, "Username may only contain letters, digits and underscores", HttpStatus.BAD_REQUEST),
-
+    PASSWORD_TOO_LONG(1057, "Password is too long (maximum 72 bytes)", HttpStatus.BAD_REQUEST),
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;

@@ -31,7 +31,7 @@ class UserCreationRequestTest {
         factory.close();
     }
 
-    private static List<String> errorsOf(String username, String password) {
+    public static List<String> errorsOf(String username, String password) {
         UserCreationRequest request = UserCreationRequest.builder()
                 .username(username)
                 .password(password)
@@ -61,5 +61,13 @@ class UserCreationRequestTest {
     @ValueSource(strings = {"bob", "abcdefghijklmnopqrstuvwxyz_12345"})
     void rejectsUsernamesThatAreTooShortOrTooLong(String username) {
         assertThat(errorsOf(username, "password-123")).containsExactly("USERNAME_INVALID");
+    }
+
+    @Test
+    void limitsPasswordsByBytesNotCharacters() {
+        assertThat(errorsOf("bob_2026", "a".repeat(72))).isEmpty();
+        assertThat(errorsOf("bob_2026", "a".repeat(73))).containsExactly("PASSWORD_TOO_LONG");
+        assertThat(errorsOf("bob_2026", "ệ".repeat(24))).isEmpty();
+        assertThat(errorsOf("bob_2026", "ệ".repeat(25))).containsExactly("PASSWORD_TOO_LONG");
     }
 }

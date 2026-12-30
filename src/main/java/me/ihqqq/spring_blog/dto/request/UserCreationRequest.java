@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import me.ihqqq.spring_blog.validator.DobConstraint;
+import me.ihqqq.spring_blog.validator.PasswordBytes;
 
 import java.time.LocalDate;
 
@@ -24,6 +25,7 @@ public class UserCreationRequest {
 
     @NotBlank(message = "PASSWORD_REQUIRED")
     @Size(min = 8, message = "INVALID_PASSWORD")
+    @PasswordBytes
     String password;
 
     @Email(message = "INVALID_EMAIL")
