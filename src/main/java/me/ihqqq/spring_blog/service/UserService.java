@@ -78,7 +78,8 @@ public class UserService {
         user.setRoles(roles);
 
         try {
-            user = userRepository.save(user);
+            // saveAndFlush: chạy INSERT ngay để lỗi trùng username/email bị bắt tại đây, không phải lúc commit
+            user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             throw new AppException(ErrorCode.USER_EXISTED);
         }
