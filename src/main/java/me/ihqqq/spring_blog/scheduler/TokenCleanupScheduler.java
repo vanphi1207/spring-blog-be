@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.ihqqq.spring_blog.service.AuthenticationService;
 import me.ihqqq.spring_blog.service.EmailVerificationService;
 import me.ihqqq.spring_blog.service.PasswordResetService;
+import me.ihqqq.spring_blog.service.UnverifiedUserCleanupService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ public class TokenCleanupScheduler {
     private final EmailVerificationService emailVerificationService;
     private final AuthenticationService authenticationService;
     private final PasswordResetService passwordResetService;
+    private final UnverifiedUserCleanupService unverifiedUserCleanupService;
 
     /**
      * Chạy lúc 2:00 sáng mỗi ngày để xóa các token đã hết hạn
@@ -44,6 +46,15 @@ public class TokenCleanupScheduler {
     public void cleanupExpiredPasswordResetTokens() {
         log.info("Running scheduled cleanup of expired password reset tokens....");
         passwordResetService.cleanupExpiredTokens();
+    }
+
+    /**
+     * Chạy lúc 2:45 sáng mỗi ngày để xóa tài khoản quá hạn mà chưa xác thực email
+     */
+    @Scheduled(cron = "0 45 2 * * *")
+    public void cleanupUnverifiedUsers() {
+        log.info("Running scheduled cleanup of unverified users....");
+        unverifiedUserCleanupService.deleteStaleUnverifiedUsers();
     }
 
 }

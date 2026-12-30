@@ -62,7 +62,6 @@ class PasswordResetServiceTest {
                 .build();
     }
 
-    // ------------------------------------------------------------ yêu cầu đặt lại
 
     @Test
     void unknownEmailSendsNothingAndStoresNothing() {
@@ -123,7 +122,6 @@ class PasswordResetServiceTest {
         verifyNoInteractions(userRepository, emailService, passwordResetTokenRepository);
     }
 
-    // ------------------------------------------------------------ đặt lại mật khẩu
 
     @Test
     void validTokenChangesThePasswordAndConsumesTheToken() {

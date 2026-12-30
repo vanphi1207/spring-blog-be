@@ -39,7 +39,6 @@ class EmailServiceTest {
         when(mailSender.createMimeMessage()).thenReturn(message);
     }
 
-    // Email dạng multipart lồng nhau, đi vào trong đến khi gặp phần nội dung HTML
     private static String htmlOf(Part part) throws Exception {
         Object content = part.getContent();
         if (content instanceof Multipart multipart) {
