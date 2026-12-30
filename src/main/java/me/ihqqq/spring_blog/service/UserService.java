@@ -144,6 +144,11 @@ public class UserService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
         var roles = new HashSet<>(roleRepository.findAllById(request.getRoles()));
+        // findAllById bỏ qua tên không tồn tại -> phải báo lỗi, nếu không gõ sai sẽ làm user mất quyền
+        if (roles.size() != new HashSet<>(request.getRoles()).size()) {
+            throw new AppException(ErrorCode.ROLE_NOT_FOUND);
+        }
+        checkNotRemovingOwnAdmin(user, roles);
         // Chỉ đá phiên khi quyền thực sự thay đổi
         if (!roleNames(user.getRoles()).equals(roleNames(roles))) {
             user.setRolesChangedAt(LocalDateTime.now());
@@ -151,6 +156,17 @@ public class UserService {
         user.setRoles(roles);
 
         return userMapper.toUserResponse(userRepository.save(user));
+    }
+
+    // Chặn admin tự gỡ quyền của mình, tránh hệ thống không còn ai quản trị
+    private void checkNotRemovingOwnAdmin(User user, Set<Role> newRoles) {
+        boolean removingAdmin = roleNames(user.getRoles()).contains(PredefinedRole.ADMIN_ROLE)
+                && !roleNames(newRoles).contains(PredefinedRole.ADMIN_ROLE);
+
+        if (removingAdmin && user.getUsername()
+                .equals(SecurityContextHolder.getContext().getAuthentication().getName())) {
+            throw new AppException(ErrorCode.CANNOT_REMOVE_OWN_ADMIN);
+        }
     }
 
     private static Set<String> roleNames(Set<Role> roles) {

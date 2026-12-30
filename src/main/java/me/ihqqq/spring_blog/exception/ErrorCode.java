@@ -67,6 +67,8 @@ public enum ErrorCode {
     USERNAME_REQUIRED(1055, "Username is required", HttpStatus.BAD_REQUEST),
     USERNAME_INVALID_CHARS(1056, "Username may only contain letters, digits and underscores", HttpStatus.BAD_REQUEST),
     PASSWORD_TOO_LONG(1057, "Password is too long (maximum 72 bytes)", HttpStatus.BAD_REQUEST),
+    ROLE_NOT_FOUND(1058, "One or more roles do not exist", HttpStatus.BAD_REQUEST),
+    CANNOT_REMOVE_OWN_ADMIN(1059, "You cannot remove your own admin role", HttpStatus.BAD_REQUEST),
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;
