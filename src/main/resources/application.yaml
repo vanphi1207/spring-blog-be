@@ -34,14 +34,13 @@ spring:
           starttls:
             enable: true
             required: true
-
-task:
-  execution:
-    thread-name-prefix: email-async-
-    pool:
-      core-size: 2
-      max-size: 5
-      queue-capacity: 100
+  task:
+    execution:
+      thread-name-prefix: email-async-
+      pool:
+        core-size: 2
+        max-size: 5
+        queue-capacity: 100
 
 jwt:
   signerKey: ${JWT_SIGNER_KEY}
