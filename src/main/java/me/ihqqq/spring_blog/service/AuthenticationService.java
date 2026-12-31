@@ -114,7 +114,8 @@ public class AuthenticationService {
 
         try {
             verifyToken(token, false);
-        } catch (AppException e) {
+        } catch (AppException | ParseException e) {
+            // Token sai định dạng cũng chỉ là token không hợp lệ
             isValid = false;
         }
 
@@ -160,14 +161,19 @@ public class AuthenticationService {
     }
 
     private SignedJWT verifyToken(String token, boolean isRefresh) throws JOSEException, ParseException {
-        JWSVerifier verifier = new MACVerifier(signerKey.getBytes());
+        if (token == null || token.isBlank())
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
 
         SignedJWT signedJWT = SignedJWT.parse(token);
+
+        // Kiểm tra chữ ký trước, chỉ đọc claim của token do chính hệ thống ký
+        if (!hasValidSignature(signedJWT))
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+
         JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
         Date expiryTime = isRefresh ? getRefreshExpiry(claims) : claims.getExpirationTime();
 
-        var verified = signedJWT.verify(verifier);
-        if(!(verified && expiryTime.after(new Date())))
+        if (expiryTime == null || !expiryTime.after(new Date()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
         if(invalidatedTokenRepository.existsById(signedJWT.getJWTClaimsSet().getJWTID()))
@@ -178,6 +184,13 @@ public class AuthenticationService {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
         return signedJWT;
+    }
+
+    private boolean hasValidSignature(SignedJWT signedJWT) throws JOSEException {
+        JWSVerifier verifier = new MACVerifier(signerKey.getBytes());
+        // Token khai báo thuật toán khác HMAC: verify() sẽ ném JOSEException, coi như sai chữ ký
+        return verifier.supportedJWSAlgorithms().contains(signedJWT.getHeader().getAlgorithm())
+                && signedJWT.verify(verifier);
     }
 
     private boolean isSessionRevoked(JWTClaimsSet claims) {

@@ -335,4 +335,26 @@ class AuthenticationServiceTest {
 
         assertThat(isValid(token)).isFalse();
     }
+
+    @Test
+    void introspectReportsMalformedTokensAsInvalid() throws Exception {
+        assertThat(isValid(null)).isFalse();
+        assertThat(isValid("")).isFalse();
+        assertThat(isValid("not-a-jwt")).isFalse();
+    }
+
+    @Test
+    void forgedTokenWithoutTimeClaimsIsRejectedNotCrashing() {
+        // header {"alg":"HS512"}, payload {"sub":"alice"}, chữ ký giả
+        String forged = "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbGljZSJ9.c2ln";
+
+        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(forged).build())))
+                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+    }
+
+    @Test
+    void tokenWithAnUnsupportedAlgorithmIsInvalid() throws Exception {
+        // header {"alg":"RS256"}
+        assertThat(isValid("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.c2ln")).isFalse();
+    }
 }
