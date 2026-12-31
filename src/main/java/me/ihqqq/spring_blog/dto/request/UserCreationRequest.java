@@ -31,7 +31,9 @@ public class UserCreationRequest {
     @Email(message = "INVALID_EMAIL")
     @NotBlank(message = "EMAIL_REQUIRED")
     String email;
+    @Size(max = 100, message = "PERSON_NAME_TOO_LONG")
     String firstName;
+    @Size(max = 100, message = "PERSON_NAME_TOO_LONG")
     String lastName;
     @DobConstraint(min = 18, message = "INVALID_DOB")
     LocalDate dob;

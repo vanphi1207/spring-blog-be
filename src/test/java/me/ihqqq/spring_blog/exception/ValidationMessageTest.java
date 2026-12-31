@@ -30,4 +30,18 @@ class ValidationMessageTest {
     void emptyResendVerificationUsesKnownErrorCodes() {
         assertMessagesAreErrorCodes(new ResendVerificationRequest());
     }
+
+    @Test
+    void tooLongNamesAreRejectedAtRegistrationAndUpdate() {
+        String name = "a".repeat(101);
+        var creation = UserCreationRequest.builder().firstName(name).lastName(name).build();
+        var update = me.ihqqq.spring_blog.dto.request.UserUpdateRequest.builder()
+                .firstName(name).lastName(name).build();
+
+        for (Object request : new Object[]{creation, update}) {
+            assertThat(validator.validate(request))
+                    .filteredOn(v -> v.getMessage().equals(ErrorCode.PERSON_NAME_TOO_LONG.name()))
+                    .hasSize(2);
+        }
+    }
 }

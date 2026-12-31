@@ -1,5 +1,6 @@
 package me.ihqqq.spring_blog.dto.request;
 
+import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import me.ihqqq.spring_blog.validator.DobConstraint;
@@ -13,13 +14,13 @@ import java.time.LocalDate;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UserUpdateRequest {
 
-    // Không còn dùng để đổi mật khẩu: gửi hai trường này sẽ bị từ chối, hãy dùng PUT /users/my-password.
-    // Giữ lại để nhận diện client cũ và báo lỗi rõ ràng thay vì lặng lẽ bỏ qua.
     String password;
 
     String currentPassword;
 
+    @Size(max = 100, message = "PERSON_NAME_TOO_LONG")
     String firstName;
+    @Size(max = 100, message = "PERSON_NAME_TOO_LONG")
     String lastName;
 
     String bio;
