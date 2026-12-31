@@ -63,8 +63,8 @@ public interface PostRepository extends JpaRepository<Post, String> {
     // Search theo title hoặc excerpt (chỉ published)
     @EntityGraph(attributePaths = {"author", "category"})
     @Query("SELECT p FROM Post p WHERE p.status = 'PUBLISHED' AND " +
-            "(LOWER(p.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-            "LOWER(p.excerpt) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+            "(LOWER(p.title) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' OR " +
+            "LOWER(p.excerpt) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
     Page<Post> searchPublished(@Param("keyword") String keyword, Pageable pageable);
 
     /**

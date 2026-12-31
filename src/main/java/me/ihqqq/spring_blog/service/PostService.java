@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import me.ihqqq.spring_blog.util.LikeUtils;
 import me.ihqqq.spring_blog.constant.PostStatus;
 import me.ihqqq.spring_blog.dto.request.PostRequest;
 import me.ihqqq.spring_blog.dto.response.PostResponse;
@@ -84,7 +85,7 @@ public class PostService {
         if (keyword == null || keyword.isBlank()) {
             return getPublishedPosts(pageable);
         }
-        Page<Post> posts = postRepository.searchPublished(keyword.trim(), pageable);
+        Page<Post> posts = postRepository.searchPublished(LikeUtils.escape(keyword.trim()), pageable);
         return postSummaryAssembler.toPage(posts);
     }
 
