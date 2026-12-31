@@ -6,6 +6,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.Persistable;
 
 import java.util.Date;
 
@@ -19,8 +20,13 @@ import java.util.Date;
 @Table(name = "invalidated_token", indexes = {
         @Index(name = "idx_invalidated_token_expiry_time", columnList = "expiry_time")
 })
-public class InvalidatedToken {
+public class InvalidatedToken implements Persistable<String> {
     @Id
     String id;
     Date expiryTime;
+
+    @Override
+    public boolean isNew() {
+        return true;
+    }
 }

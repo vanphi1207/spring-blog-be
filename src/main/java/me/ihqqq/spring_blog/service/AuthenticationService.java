@@ -23,6 +23,7 @@ import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.repository.InvalidatedTokenRepository;
 import me.ihqqq.spring_blog.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -210,8 +211,11 @@ public class AuthenticationService {
                 .expiryTime(expiryTime)
                 .build();
 
-        invalidatedTokenRepository.save(invalidatedToken);
-
+        try {
+            invalidatedTokenRepository.saveAndFlush(invalidatedToken);
+        } catch (DataIntegrityViolationException e) {
+            // Một request khác vừa vô hiệu token này -> mục đích đăng xuất đã đạt, không cần báo lỗi
+        }
     }
 
     public AuthenticationResponse refreshToken(RefreshRequest request)
@@ -225,7 +229,13 @@ public class AuthenticationService {
         InvalidatedToken invalidatedToken =
                 InvalidatedToken.builder().id(jit).expiryTime(refreshExpiry).build();
 
-        invalidatedTokenRepository.save(invalidatedToken);
+        // verifyToken chỉ lọc được token đã hủy từ trước. Khi nhiều request chạy cùng lúc,
+        // khóa chính đảm bảo chỉ một request insert được và được cấp token mới
+        try {
+            invalidatedTokenRepository.saveAndFlush(invalidatedToken);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
 
         var username = signedJWT.getJWTClaimsSet().getSubject();
 

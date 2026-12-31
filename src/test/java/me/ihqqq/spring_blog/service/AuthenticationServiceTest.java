@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -33,6 +34,8 @@ import java.util.Set;
 
 import static me.ihqqq.spring_blog.support.ErrorAssertions.errorCodeOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -94,7 +97,6 @@ class AuthenticationServiceTest {
         return SignedJWT.parse(token).getJWTClaimsSet();
     }
 
-    // ------------------------------------------------------------------ đăng nhập
 
     @Test
     void unknownUsernameAndWrongPasswordGiveTheSameError() {
@@ -140,7 +142,6 @@ class AuthenticationServiceTest {
         assertThat(claims.getDateClaim("refresh_exp")).isAfter(claims.getExpirationTime());
     }
 
-    // ------------------------------------------------------------------ refresh
 
     @Test
     void refreshKeepsTheOriginalRefreshDeadlineInsteadOfSlidingIt() throws Exception {
@@ -179,7 +180,7 @@ class AuthenticationServiceTest {
         service.refreshToken(RefreshRequest.builder().token(token).build());
 
         ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
-        verify(invalidatedTokenRepository, atLeastOnce()).save(saved.capture());
+        verify(invalidatedTokenRepository, atLeastOnce()).saveAndFlush(saved.capture());
         InvalidatedToken blacklisted = saved.getValue();
         assertThat(blacklisted.getId()).isEqualTo(claims.getJWTID());
         // phải lưu đến mốc refresh (không phải mốc exp của access token), nếu không token cũ refresh lại được
@@ -196,7 +197,35 @@ class AuthenticationServiceTest {
                 .isEqualTo(ErrorCode.UNAUTHENTICATED);
     }
 
-    // ------------------------------------------------------------------ logout
+    // Mô phỏng request đến sau: vẫn qua được existsById nhưng INSERT thì trùng khóa chính
+    private void givenTokenWasJustInvalidatedByAnotherRequest() {
+        when(invalidatedTokenRepository.saveAndFlush(any(InvalidatedToken.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key"));
+    }
+
+    @Test
+    void concurrentRefreshOfTheSameTokenIsRejected() throws Exception {
+        String token = loginAlice();
+        givenTokenWasJustInvalidatedByAnotherRequest();
+
+        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
+                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+    }
+
+    @Test
+    void concurrentLogoutOfTheSameTokenIsNotAnError() throws Exception {
+        String token = loginAlice();
+        givenTokenWasJustInvalidatedByAnotherRequest();
+
+        assertThatCode(() -> service.logout(LogoutRequest.builder().token(token).build()))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void invalidatedTokenIsAlwaysInsertedNeverMerged() {
+        assertThat(new InvalidatedToken().isNew()).isTrue();
+    }
+
 
     @Test
     void logoutBlacklistsTheTokenUntilTheRefreshDeadline() throws Exception {
@@ -207,7 +236,7 @@ class AuthenticationServiceTest {
         service.logout(LogoutRequest.builder().token(token).build());
 
         ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
-        verify(invalidatedTokenRepository).save(saved.capture());
+        verify(invalidatedTokenRepository).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getId()).isEqualTo(claims.getJWTID());
         assertThat(saved.getValue().getExpiryTime()).isEqualTo(claims.getDateClaim("refresh_exp"));
     }
@@ -223,7 +252,6 @@ class AuthenticationServiceTest {
                 .isEqualTo(ErrorCode.UNAUTHENTICATED);
     }
 
-    // ------------------------------------------------------------------ đổi mật khẩu đá phiên cũ
 
     private static LocalDateTime issuedAtOf(String token) throws Exception {
         return LocalDateTime.ofInstant(claimsOf(token).getIssueTime().toInstant(), ZoneId.systemDefault());
@@ -278,7 +306,6 @@ class AuthenticationServiceTest {
         assertThat(isValid(response.getToken())).isTrue();
     }
 
-    // ------------------------------------------------------------------ xóa user / đổi quyền
 
     private String loginAlice() throws Exception {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
