@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -155,11 +156,7 @@ public class PostService {
         }
 
         if (request.getTagIds() != null && !request.getTagIds().isEmpty()) {
-            if (request.getTagIds().size() > 10) {
-                throw new AppException(ErrorCode.TAG_LIMIT_EXCEEDED);
-            }
-            Set<Tag> tags = new HashSet<>(tagRepository.findAllById(request.getTagIds()));
-            post.setTags(tags);
+            post.setTags(resolveTags(request.getTagIds()));
         }
 
         Post saved = postRepository.save(post);
@@ -192,11 +189,7 @@ public class PostService {
         }
 
         if (request.getTagIds() != null) {
-            if (request.getTagIds().size() > 10) {
-                throw new AppException(ErrorCode.TAG_LIMIT_EXCEEDED);
-            }
-            Set<Tag> tags = new HashSet<>(tagRepository.findAllById(request.getTagIds()));
-            post.setTags(tags);
+            post.setTags(resolveTags(request.getTagIds()));
         } else {
             post.getTags().clear();
         }
@@ -319,6 +312,21 @@ public class PostService {
         }
 
         return post;
+    }
+
+    private Set<Tag> resolveTags(Set<String> tagIds) {
+        if (tagIds.size() > 10) {
+            throw new AppException(ErrorCode.TAG_LIMIT_EXCEEDED);
+        }
+        // findAllById ném lỗi 500 nếu có phần tử null, và lặng lẽ bỏ qua id không tồn tại
+        if (tagIds.stream().anyMatch(Objects::isNull)) {
+            throw new AppException(ErrorCode.TAG_NOT_FOUND);
+        }
+        Set<Tag> tags = new HashSet<>(tagRepository.findAllById(tagIds));
+        if (tags.size() != tagIds.size()) {
+            throw new AppException(ErrorCode.TAG_NOT_FOUND);
+        }
+        return tags;
     }
 
     private String generateUniqueSlug(String title) {
