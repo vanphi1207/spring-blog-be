@@ -107,7 +107,9 @@ public class TagService {
                 }
             });
 
-            tag.setSlug(generateUniqueSlug(request.getName()));
+            if (!SlugUtils.toSlug(tag.getName()).equals(SlugUtils.toSlug(request.getName()))) {
+                tag.setSlug(generateUniqueSlug(request.getName()));
+            }
         }
 
         tagMapper.updateTag(tag, request);

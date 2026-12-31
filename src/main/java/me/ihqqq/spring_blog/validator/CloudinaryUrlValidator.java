@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 public class CloudinaryUrlValidator {
 
     private static final String HOST = "res.cloudinary.com";
-    private static final int MAX_LENGTH = 500;
+    private static final int MAX_LENGTH = 255; // bằng độ dài cột avatar_url, thumbnail_url
 
     private final Pattern avatarPath;
     private final Pattern thumbnailPath;

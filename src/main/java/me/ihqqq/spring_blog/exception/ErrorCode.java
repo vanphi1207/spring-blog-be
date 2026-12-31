@@ -73,6 +73,7 @@ public enum ErrorCode {
     ROLE_EXISTED(1061, "Role already exists", HttpStatus.CONFLICT),
     PERMISSION_NOT_FOUND(1062, "One or more permissions do not exist", HttpStatus.BAD_REQUEST),
     PERSON_NAME_TOO_LONG(1063, "First name and last name must be at most 100 characters", HttpStatus.BAD_REQUEST),
+    BIO_TOO_LONG(1064, "Bio must be at most 1000 characters", HttpStatus.BAD_REQUEST),
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;

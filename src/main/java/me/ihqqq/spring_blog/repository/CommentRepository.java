@@ -14,7 +14,7 @@ import java.util.List;
 public interface CommentRepository  extends JpaRepository<Comment, String> {
 
     @EntityGraph(attributePaths = {"author"})
-    @Query("SELECT c FROM Comment c WHERE c.post.id = :postId AND c.parent IS NULL AND c.deleted = false ORDER BY c.createdAt ASC")
+    @Query("SELECT c FROM Comment c WHERE c.post.id = :postId AND c.parent IS NULL AND c.deleted = false")
     Page<Comment> findTopLevelByPostId(@Param("postId") String postId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"author"})

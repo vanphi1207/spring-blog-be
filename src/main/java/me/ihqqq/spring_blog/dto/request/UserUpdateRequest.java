@@ -23,6 +23,7 @@ public class UserUpdateRequest {
     @Size(max = 100, message = "PERSON_NAME_TOO_LONG")
     String lastName;
 
+    @Size(max = 1000, message = "BIO_TOO_LONG")
     String bio;
     String avatarUrl;
 

@@ -102,7 +102,7 @@ public class UserService {
 
         String currentUser = SecurityContextHolder.getContext().getAuthentication().getName();
         if(!user.getUsername().equals(currentUser)) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
         userMapper.updateUser(user, request);

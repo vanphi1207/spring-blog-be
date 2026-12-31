@@ -99,13 +99,13 @@ public class CategoryService {
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // Kiểm tra name trùng với category khác
-        if (!category.getName().equals(request.getName())
-                && categoryRepository.existsByName(request.getName())) {
+        // Loại chính nó ra: DB so sánh không phân biệt hoa thường nên "java" -> "Java" sẽ tự khớp
+        if (categoryRepository.existsByNameAndIdNot(request.getName(), id)) {
             throw new AppException(ErrorCode.CATEGORY_NAME_EXISTED);
         }
 
         // Regenerate slug nếu name thay đổi
-        if (!category.getName().equals(request.getName())) {
+        if (!SlugUtils.toSlug(category.getName()).equals(SlugUtils.toSlug(request.getName()))) {
             category.setSlug(generateUniqueSlug(request.getName()));
         }
 

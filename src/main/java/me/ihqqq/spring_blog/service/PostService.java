@@ -169,7 +169,8 @@ public class PostService {
 
         Post post = getPostAndCheckOwnership(id);
 
-        if (!post.getTitle().equals(request.getTitle())) {
+        // Chỉ đổi URL khi slug thực sự khác (đổi hoa/thường hay dấu câu thì giữ nguyên link)
+        if (!SlugUtils.toSlug(post.getTitle()).equals(SlugUtils.toSlug(request.getTitle()))) {
             post.setSlug(generateUniqueSlug(request.getTitle()));
         }
 
