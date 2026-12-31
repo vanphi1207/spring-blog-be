@@ -1,5 +1,8 @@
 package me.ihqqq.spring_blog.exception;
 
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.nimbusds.jose.JOSEException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -56,6 +59,22 @@ public class GlobalExceptionHandler {
                 .code(errorCode.getCode())
                 .message(message)
                 .build());
+    }
+
+    // Ba lỗi dưới đây không kế thừa RuntimeException: không bắt thì Spring chuyển sang /error và trả sai mã
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return build(ErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
+        return build(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiResponse> handleNoResource(NoResourceFoundException ex) {
+        return build(ErrorCode.RESOURCE_NOT_FOUND);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -68,7 +68,19 @@ public class AuthenticationService {
     protected long refreshableDuration;
 
 
+    // Dừng ngay lúc khởi động nếu khóa quá ngắn, thay vì lỗi 500 ở lần đăng nhập đầu tiên
     @PostConstruct
+    void init() {
+        validateSignerKey();
+        initDummyPasswordHash();
+    }
+
+    void validateSignerKey() {
+        if (signerKey.getBytes().length < 64) {
+            throw new IllegalStateException("JWT_SIGNER_KEY phải dài tối thiểu 64 byte (HS512)");
+        }
+    }
+
     void initDummyPasswordHash() {
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }

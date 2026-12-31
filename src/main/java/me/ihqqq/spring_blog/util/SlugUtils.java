@@ -7,6 +7,8 @@ import java.util.function.Predicate;
 
 public final class SlugUtils {
 
+    private static final int MAX_BASE_LENGTH = 240;
+
     private SlugUtils() {}
 
     public static String toSlug(String input) {
@@ -32,6 +34,9 @@ public final class SlugUtils {
             baseSlug = fallback;
         }
 
+        if (baseSlug.length() > MAX_BASE_LENGTH) {
+            baseSlug = baseSlug.substring(0, MAX_BASE_LENGTH).replaceAll("-$", "");
+        }
         String slug = baseSlug;
         int counter = 1;
         while (isTaken.test(slug)) {

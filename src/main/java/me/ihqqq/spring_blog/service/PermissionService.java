@@ -1,5 +1,7 @@
 package me.ihqqq.spring_blog.service;
 
+import me.ihqqq.spring_blog.exception.AppException;
+import me.ihqqq.spring_blog.exception.ErrorCode;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -22,6 +24,10 @@ public class PermissionService {
 
     @PreAuthorize("hasRole('ADMIN')")
     public PermissionResponse create(PermissionRequest request) {
+        if (permissionRepository.existsById(request.getName())) {
+            throw new AppException(ErrorCode.PERMISSION_EXISTED);
+        }
+
         Permission permission = permissionMapper.toPermission(request);
         permission = permissionRepository.save(permission);
         return permissionMapper.toPermissionResponse(permission);

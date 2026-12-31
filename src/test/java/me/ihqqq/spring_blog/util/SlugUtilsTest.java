@@ -32,4 +32,13 @@ class SlugUtilsTest {
 
         assertThat(SlugUtils.toUniqueSlug("Search", "post", taken::contains)).isEqualTo("search-2");
     }
+
+    @Test
+    void longTitlesLeaveRoomForTheSuffix() {
+        String title = "a".repeat(255);
+
+        String slug = SlugUtils.toUniqueSlug(title, "post", "a".repeat(240)::equals);
+
+        assertThat(slug).isEqualTo("a".repeat(240) + "-1");
+    }
 }
