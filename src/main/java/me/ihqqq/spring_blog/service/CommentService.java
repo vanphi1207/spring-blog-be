@@ -196,11 +196,15 @@ public class CommentService {
     }
 
     /**
-     * Lấy số lượng comment của một bài post.
+     * Lấy số lượng comment của một bài post (chỉ bài đã published).
      */
     @Transactional(readOnly = true)
     public long countCommentsByPost(String postId) {
-        if (!postRepository.existsById(postId)) {
+        // Endpoint công khai: bài chưa published trả về như không tồn tại
+        boolean published = postRepository.findById(postId)
+                .map(post -> post.getStatus() == PostStatus.PUBLISHED)
+                .orElse(false);
+        if (!published) {
             throw new AppException(ErrorCode.POST_NOT_FOUND);
         }
         return commentRepository.countByPostId(postId);
