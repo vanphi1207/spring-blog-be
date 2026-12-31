@@ -70,6 +70,8 @@ public enum ErrorCode {
     ROLE_NOT_FOUND(1058, "One or more roles do not exist", HttpStatus.BAD_REQUEST),
     CANNOT_REMOVE_OWN_ADMIN(1059, "You cannot remove your own admin role", HttpStatus.BAD_REQUEST),
     EMAIL_REQUIRED(1060, "Email is required", HttpStatus.BAD_REQUEST),
+    ROLE_EXISTED(1061, "Role already exists", HttpStatus.CONFLICT),
+    PERMISSION_NOT_FOUND(1062, "One or more permissions do not exist", HttpStatus.BAD_REQUEST),
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;

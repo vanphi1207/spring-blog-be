@@ -5,6 +5,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import me.ihqqq.spring_blog.dto.request.RoleRequest;
 import me.ihqqq.spring_blog.dto.response.RoleResponse;
+import me.ihqqq.spring_blog.exception.AppException;
+import me.ihqqq.spring_blog.exception.ErrorCode;
 import me.ihqqq.spring_blog.mapper.RoleMapper;
 import me.ihqqq.spring_blog.repository.PermissionRepository;
 import me.ihqqq.spring_blog.repository.RoleRepository;
@@ -13,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -24,9 +28,19 @@ public class RoleService {
 
     @PreAuthorize("hasRole('ADMIN')")
     public RoleResponse create(RoleRequest request) {
+        // Role dùng tên làm khóa chính nên save() sẽ ghi đè role trùng tên (kể cả ADMIN)
+        if (roleRepository.existsById(request.getName())) {
+            throw new AppException(ErrorCode.ROLE_EXISTED);
+        }
+
         var role = roleMapper.toRole(request);
 
-        var permissions = permissionRepository.findAllById(request.getPermissions());
+        // Không gửi permissions nghĩa là role chưa có quyền nào
+        Set<String> names = Objects.requireNonNullElse(request.getPermissions(), Set.of());
+        var permissions = permissionRepository.findAllById(names);
+        if (permissions.size() != names.size()) {
+            throw new AppException(ErrorCode.PERMISSION_NOT_FOUND);
+        }
         role.setPermissions(new HashSet<>(permissions));
 
         role = roleRepository.save(role);
