@@ -12,8 +12,6 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import me.ihqqq.spring_blog.dto.request.AuthenticationRequest;
 import me.ihqqq.spring_blog.dto.request.IntrospectRequest;
-import me.ihqqq.spring_blog.dto.request.LogoutRequest;
-import me.ihqqq.spring_blog.dto.request.RefreshRequest;
 import me.ihqqq.spring_blog.dto.response.AuthenticationResponse;
 import me.ihqqq.spring_blog.dto.response.IntrospectResponse;
 import me.ihqqq.spring_blog.entity.InvalidatedToken;
@@ -45,11 +43,10 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AuthenticationService {
 
-    static final String REFRESH_EXPIRY_CLAIM = "refresh_exp";
-
     UserRepository userRepository;
     InvalidatedTokenRepository invalidatedTokenRepository;
     PasswordEncoder passwordEncoder;
+    RefreshTokenService refreshTokenService;
 
     // Hash giả để vẫn tốn thời gian BCrypt khi username không tồn tại (chống dò username qua thời gian phản hồi)
     @NonFinal
@@ -62,10 +59,6 @@ public class AuthenticationService {
     @NonFinal
     @Value("${jwt.valid-duration}")
     protected long validDuration;
-
-    @NonFinal
-    @Value("${jwt.refreshable-duration}")
-    protected long refreshableDuration;
 
 
     // Dừng ngay lúc khởi động nếu khóa quá ngắn, thay vì lỗi 500 ở lần đăng nhập đầu tiên
@@ -105,17 +98,18 @@ public class AuthenticationService {
     }
 
     /**
-     * Cấp một phiên đăng nhập mới (access token kèm mốc refresh mới) cho user đã được xác thực.
-     * Dùng khi đăng nhập và khi đổi mật khẩu (các phiên cũ bị vô hiệu nên cấp luôn token mới cho phiên hiện tại).
+     * Cấp một phiên đăng nhập mới (access token + refresh token) cho user đã được xác thực.
+     * Dùng khi đăng nhập và khi đổi mật khẩu.
      */
     public AuthenticationResponse issueToken(User user) throws JOSEException {
-        // Mốc cuối cùng token (và mọi token được refresh từ nó) còn dùng được để refresh
-        Date refreshExpiry = new Date(Instant.now().plus(refreshableDuration, ChronoUnit.SECONDS).toEpochMilli());
-        var token = generateToken(user, refreshExpiry);
+        return response(user, refreshTokenService.issue(user));
+    }
 
+    private AuthenticationResponse response(User user, String refreshToken) throws JOSEException {
         return AuthenticationResponse.builder()
-                .token(token)
+                .token(generateToken(user))
                 .authenticated(true)
+                .refreshToken(refreshToken)
                 .build();
     }
 
@@ -125,7 +119,7 @@ public class AuthenticationService {
         boolean isValid = true;
 
         try {
-            verifyToken(token, false);
+            verifyToken(token);
         } catch (AppException | ParseException e) {
             // Token sai định dạng cũng chỉ là token không hợp lệ
             isValid = false;
@@ -138,7 +132,7 @@ public class AuthenticationService {
 
     }
 
-    private String generateToken(User user, Date refreshExpiry) throws JOSEException {
+    private String generateToken(User user) throws JOSEException {
         JWSHeader jwsHeader = new JWSHeader(JWSAlgorithm.HS512);
 
         JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
@@ -148,7 +142,6 @@ public class AuthenticationService {
                 .expirationTime(new Date(Instant.now().plus(validDuration, ChronoUnit.SECONDS).toEpochMilli()))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("scope", buildScope(user))
-                .claim(REFRESH_EXPIRY_CLAIM, refreshExpiry)
                 .build();
 
         Payload payload = new Payload(jwtClaimsSet.toJSONObject());
@@ -172,7 +165,7 @@ public class AuthenticationService {
         return scope.toString();
     }
 
-    private SignedJWT verifyToken(String token, boolean isRefresh) throws JOSEException, ParseException {
+    private SignedJWT verifyToken(String token) throws JOSEException, ParseException {
         if (token == null || token.isBlank())
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
@@ -183,7 +176,7 @@ public class AuthenticationService {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
         JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
-        Date expiryTime = isRefresh ? getRefreshExpiry(claims) : claims.getExpirationTime();
+        Date expiryTime = claims.getExpirationTime();
 
         if (expiryTime == null || !expiryTime.after(new Date()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -224,76 +217,39 @@ public class AuthenticationService {
     }
 
 
-    public void logout(LogoutRequest request) throws ParseException, JOSEException {
-        var signToken = verifyToken(request.getToken(), true);
+    /** Xóa phiên refresh và, nếu client gửi kèm access token còn hạn, vô hiệu luôn token đó. */
+    public void logout(String refreshToken, String accessToken) throws ParseException, JOSEException {
+        refreshTokenService.revoke(refreshToken);
 
-        String jit = signToken.getJWTClaimsSet().getJWTID();
-        // Lưu mốc hết hạn refresh (không phải exp của access token) để token không refresh lại được
-        Date expiryTime = getRefreshExpiry(signToken.getJWTClaimsSet());
+        SignedJWT signedJWT;
+        try {
+            signedJWT = verifyToken(accessToken);
+        } catch (AppException | ParseException e) {
+            return; // không gửi, sai hoặc đã hết hạn: không còn gì để vô hiệu
+        }
 
         InvalidatedToken invalidatedToken = InvalidatedToken.builder()
-                .id(jit)
-                .expiryTime(expiryTime)
+                .id(signedJWT.getJWTClaimsSet().getJWTID())
+                .expiryTime(signedJWT.getJWTClaimsSet().getExpirationTime())
                 .build();
-
         try {
             invalidatedTokenRepository.saveAndFlush(invalidatedToken);
         } catch (DataIntegrityViolationException e) {
-            // Một request khác vừa vô hiệu token này -> mục đích đăng xuất đã đạt, không cần báo lỗi
+            // Request khác vừa vô hiệu token này
         }
     }
 
-    public AuthenticationResponse refreshToken(RefreshRequest request)
-            throws ParseException, JOSEException {
-        var signedJWT = verifyToken(request.getToken(), true);
-
-        var jit = signedJWT.getJWTClaimsSet().getJWTID();
-        // Token mới thừa hưởng nguyên mốc refresh cũ -> không thể refresh kéo dài vô hạn
-        var refreshExpiry = getRefreshExpiry(signedJWT.getJWTClaimsSet());
-
-        InvalidatedToken invalidatedToken =
-                InvalidatedToken.builder().id(jit).expiryTime(refreshExpiry).build();
-
-        // verifyToken chỉ lọc được token đã hủy từ trước. Khi nhiều request chạy cùng lúc,
-        // khóa chính đảm bảo chỉ một request insert được và được cấp token mới
-        try {
-            invalidatedTokenRepository.saveAndFlush(invalidatedToken);
-        } catch (DataIntegrityViolationException e) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
-
-        var username = signedJWT.getJWTClaimsSet().getSubject();
-
-        var user =
-                userRepository.findByUsername(username).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
-
-        var token = generateToken(user, refreshExpiry);
-
-        return AuthenticationResponse.builder().token(token).authenticated(true).build();
+    // Quyền (scope) được đọc lại từ DB nên đổi role có hiệu lực ngay ở lần refresh kế tiếp
+    @Transactional(noRollbackFor = AppException.class)
+    public AuthenticationResponse refreshToken(String refreshToken) throws JOSEException {
+        var rotation = refreshTokenService.rotate(refreshToken);
+        return response(rotation.user(), rotation.refreshToken());
     }
 
-    /**
-     * Mốc hết hạn refresh của token: lấy từ claim refresh_exp.
-     * Token cũ (phát hành trước khi có claim này) dùng cách tính cũ: iat + refreshable-duration.
-     */
-    private Date getRefreshExpiry(JWTClaimsSet claims) throws ParseException {
-        Date refreshExpiry = claims.getDateClaim(REFRESH_EXPIRY_CLAIM);
-        if (refreshExpiry != null) {
-            return refreshExpiry;
-        }
-        return new Date(claims.getIssueTime().toInstant()
-                .plus(refreshableDuration, ChronoUnit.SECONDS)
-                .toEpochMilli());
-    }
-
-    /**
-     * Xóa các token đã bị vô hiệu hóa mà không còn khả năng dùng lại.
-     * Giữ thêm một khoảng bằng refreshable-duration làm vùng đệm để các dòng cũ
-     * (trước đây lưu exp thay vì mốc refresh) không bị xóa quá sớm.
-     */
+    /** Xóa access token đã vô hiệu và refresh token đã hết hạn. */
     @Transactional
     public void cleanupInvalidatedTokens() {
-        Date cutoff = new Date(Instant.now().minus(refreshableDuration, ChronoUnit.SECONDS).toEpochMilli());
-        invalidatedTokenRepository.deleteAllExpired(cutoff);
+        invalidatedTokenRepository.deleteAllExpired(new Date());
+        refreshTokenService.deleteExpired();
     }
 }

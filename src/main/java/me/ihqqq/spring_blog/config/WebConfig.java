@@ -23,6 +23,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
+                // Cho phép trình duyệt gửi cookie refresh_token; origin phải liệt kê rõ, không dùng "*"
+                .allowCredentials(true)
                 .maxAge(3600);
     }
 

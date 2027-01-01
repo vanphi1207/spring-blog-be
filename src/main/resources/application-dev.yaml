@@ -5,3 +5,7 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+
+app:
+  auth:
+    cookie-secure: false

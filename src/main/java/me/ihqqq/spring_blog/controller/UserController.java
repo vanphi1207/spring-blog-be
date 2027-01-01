@@ -1,5 +1,8 @@
 package me.ihqqq.spring_blog.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
+import me.ihqqq.spring_blog.config.RefreshCookie;
+import org.springframework.http.HttpHeaders;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +35,7 @@ public class UserController {
 
     UserService userService;
     CloudinaryService cloudinaryService;
+    RefreshCookie refreshCookie;
 
     @PostMapping
     ApiResponse<UserResponse> createUser(@RequestBody @Valid UserCreationRequest request) {
@@ -115,10 +119,13 @@ public class UserController {
      * frontend phải thay token đang lưu bằng token này.
      */
     @PutMapping("/my-password")
-    ApiResponse<AuthenticationResponse> changeMyPassword(@RequestBody @Valid ChangePasswordRequest request)
+    ApiResponse<AuthenticationResponse> changeMyPassword(@RequestBody @Valid ChangePasswordRequest request,
+                                                         HttpServletResponse response)
             throws JOSEException {
+        AuthenticationResponse result = userService.changeMyPassword(request);
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.create(result.getRefreshToken()));
         return ApiResponse.<AuthenticationResponse>builder()
-                .result(userService.changeMyPassword(request))
+                .result(result)
                 .build();
     }
 

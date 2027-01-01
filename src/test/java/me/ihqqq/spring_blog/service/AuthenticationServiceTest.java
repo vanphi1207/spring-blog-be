@@ -4,8 +4,6 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import me.ihqqq.spring_blog.dto.request.AuthenticationRequest;
 import me.ihqqq.spring_blog.dto.request.IntrospectRequest;
-import me.ihqqq.spring_blog.dto.request.LogoutRequest;
-import me.ihqqq.spring_blog.dto.request.RefreshRequest;
 import me.ihqqq.spring_blog.entity.InvalidatedToken;
 import me.ihqqq.spring_blog.entity.Role;
 import me.ihqqq.spring_blog.entity.User;
@@ -28,7 +26,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Date;
 import java.util.Optional;
 import java.util.Set;
 
@@ -54,6 +51,8 @@ class AuthenticationServiceTest {
     @Mock UserRepository userRepository;
     @Mock InvalidatedTokenRepository invalidatedTokenRepository;
 
+    @Mock RefreshTokenService refreshTokenService;
+
     PasswordEncoder passwordEncoder;
     AuthenticationService service;
     User alice;
@@ -62,10 +61,10 @@ class AuthenticationServiceTest {
     void setUp() {
         passwordEncoder = spy(new BCryptPasswordEncoder(4));
 
-        service = new AuthenticationService(userRepository, invalidatedTokenRepository, passwordEncoder);
+        service = new AuthenticationService(userRepository, invalidatedTokenRepository, passwordEncoder,
+                refreshTokenService);
         ReflectionTestUtils.setField(service, "signerKey", SIGNER_KEY);
         ReflectionTestUtils.setField(service, "validDuration", 3600L);
-        ReflectionTestUtils.setField(service, "refreshableDuration", 36000L);
         service.initDummyPasswordHash();
         clearInvocations(passwordEncoder);
 
@@ -129,7 +128,7 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void successfulLoginReturnsSignedTokenWithScopeAndRefreshExpiry() throws Exception {
+    void successfulLoginReturnsSignedTokenWithScopeAndRefreshToken() throws Exception {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
 
         var response = service.authenticate(login("alice", PASSWORD));
@@ -138,87 +137,46 @@ class AuthenticationServiceTest {
         JWTClaimsSet claims = claimsOf(response.getToken());
         assertThat(claims.getSubject()).isEqualTo("alice");
         assertThat(claims.getStringClaim("scope")).isEqualTo("ROLE_USER");
-        // mốc refresh phải muộn hơn mốc hết hạn của access token
-        assertThat(claims.getDateClaim("refresh_exp")).isAfter(claims.getExpirationTime());
     }
 
 
     @Test
-    void refreshKeepsTheOriginalRefreshDeadlineInsteadOfSlidingIt() throws Exception {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+    void refreshBuildsTheNewAccessTokenFromTheRotatedSession() throws Exception {
+        when(refreshTokenService.rotate("old")).thenReturn(new RefreshTokenService.Rotation(alice, "new"));
 
-        String first = service.authenticate(login("alice", PASSWORD)).getToken();
-        Date deadline = claimsOf(first).getDateClaim("refresh_exp");
+        var response = service.refreshToken("old");
 
-        Thread.sleep(1100); // đủ để iat của token mới khác iat của token cũ (độ phân giải giây)
-        String second = service.refreshToken(RefreshRequest.builder().token(first).build()).getToken();
-        String third = service.refreshToken(RefreshRequest.builder().token(second).build()).getToken();
-
-        assertThat(claimsOf(second).getIssueTime()).isAfter(claimsOf(first).getIssueTime());
-        assertThat(claimsOf(second).getDateClaim("refresh_exp")).isEqualTo(deadline);
-        assertThat(claimsOf(third).getDateClaim("refresh_exp")).isEqualTo(deadline);
+        assertThat(response.getRefreshToken()).isEqualTo("new");
+        assertThat(claimsOf(response.getToken()).getStringClaim("scope")).isEqualTo("ROLE_USER");
     }
 
     @Test
-    void refreshIsRejectedOnceTheRefreshWindowHasPassed() throws Exception {
-        ReflectionTestUtils.setField(service, "refreshableDuration", 1L);
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-
-        String token = service.authenticate(login("alice", PASSWORD)).getToken();
-        Thread.sleep(1200);
-
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
-    }
-
-    @Test
-    void refreshInvalidatesTheOldTokenUntilTheRefreshDeadline() throws Exception {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-        String token = service.authenticate(login("alice", PASSWORD)).getToken();
-        JWTClaimsSet claims = claimsOf(token);
-
-        service.refreshToken(RefreshRequest.builder().token(token).build());
-
-        ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
-        verify(invalidatedTokenRepository, atLeastOnce()).saveAndFlush(saved.capture());
-        InvalidatedToken blacklisted = saved.getValue();
-        assertThat(blacklisted.getId()).isEqualTo(claims.getJWTID());
-        // phải lưu đến mốc refresh (không phải mốc exp của access token), nếu không token cũ refresh lại được
-        assertThat(blacklisted.getExpiryTime()).isEqualTo(claims.getDateClaim("refresh_exp"));
-    }
-
-    @Test
-    void refreshRejectsTokensThatWereAlreadyInvalidated() throws Exception {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-        String token = service.authenticate(login("alice", PASSWORD)).getToken();
-        when(invalidatedTokenRepository.existsById(claimsOf(token).getJWTID())).thenReturn(true);
-
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
-    }
-
-    // Mô phỏng request đến sau: vẫn qua được existsById nhưng INSERT thì trùng khóa chính
-    private void givenTokenWasJustInvalidatedByAnotherRequest() {
-        when(invalidatedTokenRepository.saveAndFlush(any(InvalidatedToken.class)))
-                .thenThrow(new DataIntegrityViolationException("duplicate key"));
-    }
-
-    @Test
-    void concurrentRefreshOfTheSameTokenIsRejected() throws Exception {
+    void logoutRevokesTheSessionAndTheAccessToken() throws Exception {
         String token = loginAlice();
-        givenTokenWasJustInvalidatedByAnotherRequest();
 
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+        service.logout("refresh", token);
+
+        verify(refreshTokenService).revoke("refresh");
+        ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
+        verify(invalidatedTokenRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getId()).isEqualTo(claimsOf(token).getJWTID());
+        assertThat(saved.getValue().getExpiryTime()).isEqualTo(claimsOf(token).getExpirationTime());
+    }
+
+    @Test
+    void logoutWithoutAValidAccessTokenStillRevokesTheSession() {
+        assertThatCode(() -> service.logout("refresh", "not-a-jwt")).doesNotThrowAnyException();
+
+        verify(refreshTokenService).revoke("refresh");
     }
 
     @Test
     void concurrentLogoutOfTheSameTokenIsNotAnError() throws Exception {
         String token = loginAlice();
-        givenTokenWasJustInvalidatedByAnotherRequest();
+        when(invalidatedTokenRepository.saveAndFlush(any(InvalidatedToken.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
-        assertThatCode(() -> service.logout(LogoutRequest.builder().token(token).build()))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> service.logout(null, token)).doesNotThrowAnyException();
     }
 
     @Test
@@ -226,30 +184,13 @@ class AuthenticationServiceTest {
         assertThat(new InvalidatedToken().isNew()).isTrue();
     }
 
-
-    @Test
-    void logoutBlacklistsTheTokenUntilTheRefreshDeadline() throws Exception {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-        String token = service.authenticate(login("alice", PASSWORD)).getToken();
-        JWTClaimsSet claims = claimsOf(token);
-
-        service.logout(LogoutRequest.builder().token(token).build());
-
-        ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
-        verify(invalidatedTokenRepository).saveAndFlush(saved.capture());
-        assertThat(saved.getValue().getId()).isEqualTo(claims.getJWTID());
-        assertThat(saved.getValue().getExpiryTime()).isEqualTo(claims.getDateClaim("refresh_exp"));
-    }
-
     @Test
     void tokenSignedWithAnotherKeyIsRejected() throws Exception {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-        String token = service.authenticate(login("alice", PASSWORD)).getToken();
+        String token = loginAlice();
 
         ReflectionTestUtils.setField(service, "signerKey", "f".repeat(64));
 
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+        assertThat(isValid(token)).isFalse();
     }
 
 
@@ -262,7 +203,7 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void tokenIssuedBeforeAPasswordChangeIsRejectedForAccessAndRefresh() throws Exception {
+    void tokenIssuedBeforeAPasswordChangeIsRejected() throws Exception {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
         String token = service.authenticate(login("alice", PASSWORD)).getToken();
         assertThat(isValid(token)).isTrue();
@@ -271,8 +212,6 @@ class AuthenticationServiceTest {
         givenSessionState(issuedAtOf(token).minusDays(1), issuedAtOf(token).plusSeconds(5), null);
 
         assertThat(isValid(token)).isFalse();
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(token).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
     }
 
     @Test
@@ -282,7 +221,6 @@ class AuthenticationServiceTest {
         givenSessionState(issuedAtOf(token).minusDays(1), issuedAtOf(token).minusHours(1), null);
 
         assertThat(isValid(token)).isTrue();
-        assertThat(service.refreshToken(RefreshRequest.builder().token(token).build()).isAuthenticated()).isTrue();
     }
 
     @Test
@@ -302,7 +240,6 @@ class AuthenticationServiceTest {
         assertThat(response.isAuthenticated()).isTrue();
         JWTClaimsSet claims = claimsOf(response.getToken());
         assertThat(claims.getSubject()).isEqualTo("alice");
-        assertThat(claims.getDateClaim("refresh_exp")).isAfter(claims.getExpirationTime());
         assertThat(isValid(response.getToken())).isTrue();
     }
 
@@ -344,12 +281,11 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void forgedTokenWithoutTimeClaimsIsRejectedNotCrashing() {
+    void forgedTokenWithoutTimeClaimsIsRejectedNotCrashing() throws Exception {
         // header {"alg":"HS512"}, payload {"sub":"alice"}, chữ ký giả
         String forged = "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbGljZSJ9.c2ln";
 
-        assertThat(errorCodeOf(() -> service.refreshToken(RefreshRequest.builder().token(forged).build())))
-                .isEqualTo(ErrorCode.UNAUTHENTICATED);
+        assertThat(isValid(forged)).isFalse();
     }
 
     @Test

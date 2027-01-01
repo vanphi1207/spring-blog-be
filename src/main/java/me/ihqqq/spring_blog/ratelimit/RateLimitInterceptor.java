@@ -26,6 +26,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     private static final List<Rule> RULES = List.of(
             new Rule("login", "POST", "/auth/token", 10, Duration.ofMinutes(1), false),
+            new Rule("refresh", "POST", "/auth/refresh", 30, Duration.ofMinutes(1), false),
             new Rule("register", "POST", "/users", 5, Duration.ofHours(1), false),
             new Rule("resend-verification", "POST", "/auth/resend-verification", 5, Duration.ofMinutes(10), false),
             // Quên mật khẩu: chống spam email và dò token

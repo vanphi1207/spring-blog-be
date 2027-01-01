@@ -1,5 +1,6 @@
 package me.ihqqq.spring_blog.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -11,4 +12,9 @@ import lombok.experimental.FieldDefaults;
 public class AuthenticationResponse {
     String token;
     boolean authenticated;
+
+    // Chỉ để controller đặt cookie, không bao giờ nằm trong body
+    @JsonIgnore
+    @ToString.Exclude
+    String refreshToken;
 }

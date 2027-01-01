@@ -1,5 +1,8 @@
 package me.ihqqq.spring_blog.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
+import me.ihqqq.spring_blog.config.RefreshCookie;
+import org.springframework.http.HttpHeaders;
 import com.nimbusds.jose.JOSEException;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -26,13 +29,13 @@ public class AuthenticationController {
     EmailVerificationService emailVerificationService;
     PasswordResetService passwordResetService;
 
+    RefreshCookie refreshCookie;
+
     @PostMapping("/token")
-    ApiResponse<AuthenticationResponse> authenticate(@RequestBody @Valid AuthenticationRequest request)
+    ApiResponse<AuthenticationResponse> authenticate(@RequestBody @Valid AuthenticationRequest request,
+                                                     HttpServletResponse response)
             throws JOSEException {
-        var result = authenticationService.authenticate(request);
-        return ApiResponse.<AuthenticationResponse>builder()
-                .result(result)
-                .build();
+        return withCookie(authenticationService.authenticate(request), response);
     }
 
     @PostMapping("/introspect")
@@ -45,17 +48,27 @@ public class AuthenticationController {
     }
 
     @PostMapping("/logout")
-    ApiResponse<Void> logout(@RequestBody @Valid LogoutRequest request)
+    ApiResponse<Void> logout(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken,
+                             @RequestBody(required = false) LogoutRequest request,
+                             HttpServletResponse response)
             throws ParseException, JOSEException {
-        authenticationService.logout(request);
+        authenticationService.logout(refreshToken, request != null ? request.getToken() : null);
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.clear());
         return ApiResponse.<Void>builder()
                 .build();
     }
 
     @PostMapping("/refresh")
-    ApiResponse<AuthenticationResponse> refresh(@RequestBody @Valid RefreshRequest request)
-            throws ParseException, JOSEException {
-        var result = authenticationService.refreshToken(request);
+    ApiResponse<AuthenticationResponse> refresh(
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken,
+            HttpServletResponse response)
+            throws JOSEException {
+        return withCookie(authenticationService.refreshToken(refreshToken), response);
+    }
+
+    private ApiResponse<AuthenticationResponse> withCookie(AuthenticationResponse result,
+                                                           HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.create(result.getRefreshToken()));
         return ApiResponse.<AuthenticationResponse>builder()
                 .result(result)
                 .build();
