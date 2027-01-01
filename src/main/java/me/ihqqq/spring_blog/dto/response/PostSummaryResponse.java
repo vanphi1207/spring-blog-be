@@ -23,6 +23,7 @@ public class PostSummaryResponse {
     int readingTime;
     long likeCount;
     LocalDateTime createdAt;
+    LocalDateTime publishedAt;
     LocalDateTime updatedAt;
     AuthorResponse author;
     CategoryResponse category;

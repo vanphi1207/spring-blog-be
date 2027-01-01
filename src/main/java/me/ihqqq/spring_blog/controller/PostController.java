@@ -36,7 +36,7 @@ public class PostController {
 
     @GetMapping
     ApiResponse<PageResponse<PostSummaryResponse>> getPublishedPosts(
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC)
+            @PageableDefault(sort = "publishedAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
         PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
@@ -118,7 +118,7 @@ public class PostController {
     @GetMapping("/search")
     ApiResponse<PageResponse<PostSummaryResponse>> searchPosts(
             @RequestParam String q,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(sort = "publishedAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(postService.searchPosts(q, pageable)))

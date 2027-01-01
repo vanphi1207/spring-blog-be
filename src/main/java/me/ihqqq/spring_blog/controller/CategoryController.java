@@ -56,7 +56,7 @@ public class CategoryController {
     @GetMapping("/{slug}/posts")
     ApiResponse<PageResponse<PostSummaryResponse>> getPostsByCategory(
             @PathVariable String slug,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(sort = "publishedAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PageableUtils.validateSort(pageable, PageableUtils.POST_SORT_FIELDS);
         return ApiResponse.<PageResponse<PostSummaryResponse>>builder()
                 .result(PageResponse.of(categoryService.getPostsByCategory(slug, pageable)))

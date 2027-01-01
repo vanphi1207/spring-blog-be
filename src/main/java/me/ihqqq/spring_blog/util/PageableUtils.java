@@ -11,7 +11,7 @@ import java.util.Set;
 public final class PageableUtils {
 
     public static final Set<String> POST_SORT_FIELDS =
-            Set.of("createdAt", "updatedAt", "title", "viewCount", "readingTime", "status");
+            Set.of("createdAt", "updatedAt", "publishedAt", "title", "viewCount", "readingTime", "status");
 
     public static final Set<String> COMMENT_SORT_FIELDS = Set.of("createdAt", "updatedAt");
 

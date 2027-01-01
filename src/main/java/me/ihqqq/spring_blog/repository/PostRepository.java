@@ -82,7 +82,7 @@ public interface PostRepository extends JpaRepository<Post, String> {
                   p.category.id = :categoryId
                   OR t.id IN :tagIds
               )
-            ORDER BY p.createdAt DESC
+            ORDER BY p.publishedAt DESC
             """)
     List<Post> findRelatedPosts(
             @Param("excludeId") String excludeId,
@@ -94,7 +94,7 @@ public interface PostRepository extends JpaRepository<Post, String> {
      * Fallback: lấy bài mới nhất khi không có related posts
      */
     @EntityGraph(attributePaths = {"author", "category"})
-    @Query("SELECT p FROM Post p WHERE p.status = 'PUBLISHED' AND p.id <> :excludeId ORDER BY p.createdAt DESC")
+    @Query("SELECT p FROM Post p WHERE p.status = 'PUBLISHED' AND p.id <> :excludeId ORDER BY p.publishedAt DESC")
     List<Post> findLatestExcluding(@Param("excludeId") String excludeId, Pageable pageable);
 
 }

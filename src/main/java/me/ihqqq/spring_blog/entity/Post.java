@@ -5,6 +5,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import me.ihqqq.spring_blog.constant.PostStatus;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -18,7 +19,9 @@ import java.util.Set;
 @Table(name = "post", indexes = {
         @Index(name = "idx_post_status_created_at", columnList = "status, created_at"),
         @Index(name = "idx_post_author_status_created_at", columnList = "author_id, status, created_at"),
-        @Index(name = "idx_post_category_status_created_at", columnList = "category_id, status, created_at")
+        @Index(name = "idx_post_category_status_created_at", columnList = "category_id, status, created_at"),
+        @Index(name = "idx_post_status_published_at", columnList = "status, published_at"),
+        @Index(name = "idx_post_category_status_published_at", columnList = "category_id, status, published_at")
 })
 public class Post extends BaseEntity {
 
@@ -40,6 +43,9 @@ public class Post extends BaseEntity {
     @Column(nullable = false)
     @Builder.Default
     PostStatus status = PostStatus.DRAFT;
+
+    // Thời điểm đăng lần đầu; gỡ bài hay đăng lại vẫn giữ nguyên. null = chưa từng đăng
+    LocalDateTime publishedAt;
 
     @Column(nullable = false)
     @Builder.Default

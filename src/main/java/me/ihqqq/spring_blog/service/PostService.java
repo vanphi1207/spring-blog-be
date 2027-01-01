@@ -33,6 +33,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -148,6 +149,7 @@ public class PostService {
         post.setAuthor(author);
         post.setStatus(request.getStatus() != null ? request.getStatus() : PostStatus.DRAFT);
         post.setReadingTime(ReadingTimeUtils.calculate(request.getContent()));
+        recordFirstPublication(post);
 
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
@@ -169,8 +171,10 @@ public class PostService {
 
         Post post = getPostAndCheckOwnership(id);
 
-        // Chỉ đổi URL khi slug thực sự khác (đổi hoa/thường hay dấu câu thì giữ nguyên link)
-        if (!SlugUtils.toSlug(post.getTitle()).equals(SlugUtils.toSlug(request.getTitle()))) {
+        // Bài đã từng đăng thì giữ nguyên URL để link đã chia sẻ không chết.
+        // Bài chưa từng đăng chỉ đổi URL khi slug thực sự khác (đổi hoa/thường hay dấu câu thì giữ nguyên)
+        boolean everPublished = post.getPublishedAt() != null || post.getStatus() == PostStatus.PUBLISHED;
+        if (!everPublished && !SlugUtils.toSlug(post.getTitle()).equals(SlugUtils.toSlug(request.getTitle()))) {
             post.setSlug(generateUniqueSlug(request.getTitle()));
         }
 
@@ -180,6 +184,7 @@ public class PostService {
         if (request.getStatus() != null) {
             post.setStatus(request.getStatus());
         }
+        recordFirstPublication(post);
 
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
@@ -209,6 +214,7 @@ public class PostService {
     public PostResponse publishPost(String id) {
         Post post = getPostAndCheckOwnership(id);
         post.setStatus(PostStatus.PUBLISHED);
+        recordFirstPublication(post);
         Post saved = postRepository.save(post);
         return enrichResponse(postMapper.toPostResponse(saved), saved.getId());
     }
@@ -285,6 +291,12 @@ public class PostService {
         commentRepository.bulkDeleteRepliesByPostId(postId);
         commentRepository.bulkDeleteByPostId(postId);
         postRepository.deleteById(postId);
+    }
+
+    private void recordFirstPublication(Post post) {
+        if (post.getStatus() == PostStatus.PUBLISHED && post.getPublishedAt() == null) {
+            post.setPublishedAt(LocalDateTime.now());
+        }
     }
 
     private PostResponse enrichResponse(PostResponse response, String postId) {
