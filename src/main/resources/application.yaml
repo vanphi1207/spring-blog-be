@@ -72,3 +72,13 @@ app:
     username: ${ADMIN_USERNAME:admin}
     email: ${ADMIN_EMAIL:admin@spring-blog.dev}
     password: ${ADMIN_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # SMTP chập chờn không nên khiến container bị coi là hỏng
+    mail:
+      enabled: false
