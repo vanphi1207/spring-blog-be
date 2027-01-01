@@ -137,8 +137,10 @@ public class PostService {
     }
 
 
+    @PreAuthorize("hasAnyRole('AUTHOR', 'ADMIN')")
     @Transactional
     public PostResponse createPost(PostRequest request) {
+        rejectHiddenRequest(request.getStatus());
         cloudinaryUrlValidator.validateThumbnail(request.getThumbnailUrl());
 
         User author = getCurrentUser();
@@ -165,11 +167,17 @@ public class PostService {
         return enrichResponse(postMapper.toPostResponse(saved), saved.getId());
     }
 
+    @PreAuthorize("hasAnyRole('AUTHOR', 'ADMIN')")
     @Transactional
     public PostResponse updatePost(String id, PostRequest request) {
         cloudinaryUrlValidator.validateThumbnail(request.getThumbnailUrl());
 
         Post post = getPostAndCheckOwnership(id);
+        rejectHiddenRequest(request.getStatus());
+        // Bài bị ẩn vẫn sửa được nội dung (để khắc phục) nhưng không đổi được trạng thái
+        if (request.getStatus() != null) {
+            requireNotHidden(post);
+        }
 
         // Bài đã từng đăng thì giữ nguyên URL để link đã chia sẻ không chết.
         // Bài chưa từng đăng chỉ đổi URL khi slug thực sự khác (đổi hoa/thường hay dấu câu thì giữ nguyên)
@@ -210,9 +218,11 @@ public class PostService {
         deletePostWithRelations(post.getId());
     }
 
+    @PreAuthorize("hasAnyRole('AUTHOR', 'ADMIN')")
     @Transactional
     public PostResponse publishPost(String id) {
         Post post = getPostAndCheckOwnership(id);
+        requireNotHidden(post);
         post.setStatus(PostStatus.PUBLISHED);
         recordFirstPublication(post);
         Post saved = postRepository.save(post);
@@ -222,6 +232,7 @@ public class PostService {
     @Transactional
     public PostResponse unpublishPost(String id) {
         Post post = getPostAndCheckOwnership(id);
+        requireNotHidden(post);
         post.setStatus(PostStatus.DRAFT);
         Post saved = postRepository.save(post);
         return enrichResponse(postMapper.toPostResponse(saved), saved.getId());
@@ -291,6 +302,42 @@ public class PostService {
         commentRepository.bulkDeleteRepliesByPostId(postId);
         commentRepository.bulkDeleteByPostId(postId);
         postRepository.deleteById(postId);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public PostResponse adminHidePost(String id) {
+        Post post = postRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND));
+        post.setStatus(PostStatus.HIDDEN);
+        log.warn("Post hidden by admin: {}", id);
+        return enrichResponse(postMapper.toPostResponse(postRepository.save(post)), id);
+    }
+
+    // Bỏ ẩn thì bài về bản nháp, tác giả tự quyết định đăng lại
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public PostResponse adminUnhidePost(String id) {
+        Post post = postRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.POST_NOT_FOUND));
+        if (post.getStatus() != PostStatus.HIDDEN) {
+            throw new AppException(ErrorCode.INVALID_POST_STATUS);
+        }
+        post.setStatus(PostStatus.DRAFT);
+        log.info("Post unhidden by admin: {}", id);
+        return enrichResponse(postMapper.toPostResponse(postRepository.save(post)), id);
+    }
+
+    private static void rejectHiddenRequest(PostStatus requested) {
+        if (requested == PostStatus.HIDDEN) {
+            throw new AppException(ErrorCode.INVALID_POST_STATUS);
+        }
+    }
+
+    private static void requireNotHidden(Post post) {
+        if (post.getStatus() == PostStatus.HIDDEN) {
+            throw new AppException(ErrorCode.POST_HIDDEN);
+        }
     }
 
     private void recordFirstPublication(Post post) {

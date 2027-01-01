@@ -78,6 +78,10 @@ public enum ErrorCode {
     UNSUPPORTED_MEDIA_TYPE(1066, "Content type is not supported", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     RESOURCE_NOT_FOUND(1067, "Resource not found", HttpStatus.NOT_FOUND),
     PERMISSION_EXISTED(1068, "Permission already exists", HttpStatus.CONFLICT),
+    // Kiểm duyệt
+    POST_HIDDEN(1069, "This post was hidden by an administrator", HttpStatus.FORBIDDEN),
+    INVALID_POST_STATUS(1070, "Post status is not allowed for this action", HttpStatus.BAD_REQUEST),
+
     // Media
     INVALID_IMAGE_URL(1046, "Image URL must be an image uploaded through the application", HttpStatus.BAD_REQUEST),
     ;

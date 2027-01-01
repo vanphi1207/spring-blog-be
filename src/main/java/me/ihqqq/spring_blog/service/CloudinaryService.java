@@ -9,6 +9,7 @@ import me.ihqqq.spring_blog.dto.response.ThumbnailSignatureResponse;
 import me.ihqqq.spring_blog.exception.AppException;
 import me.ihqqq.spring_blog.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -58,6 +59,7 @@ public class CloudinaryService {
         }
     }
     
+    @PreAuthorize("hasAnyRole('AUTHOR', 'ADMIN')")
     public ThumbnailSignatureResponse generateThumbnailSignature() {
         try {
             String publicId = "thumbnails/" + UUID.randomUUID();

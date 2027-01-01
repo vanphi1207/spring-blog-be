@@ -43,18 +43,15 @@ public class ApplicationInitConfig {
             @Value("${app.admin.password}") String adminPassword) {
 
         return args -> {
+            // Luôn bổ sung role còn thiếu, kể cả khi admin đã có từ trước
+            ensureRole(roleRepository, PredefinedRole.USER_ROLE, "User role");
+            ensureRole(roleRepository, PredefinedRole.AUTHOR_ROLE, "Author role");
+            ensureRole(roleRepository, PredefinedRole.ADMIN_ROLE, "Admin role");
+
             if (userRepository.findByUsername(adminUsername).isEmpty()) {
                 validateAdminPassword(adminPassword);
 
-                roleRepository.save(Role.builder()
-                        .name(PredefinedRole.USER_ROLE)
-                        .description("User role")
-                        .build());
-
-                Role adminRole = roleRepository.save(Role.builder()
-                        .name(PredefinedRole.ADMIN_ROLE)
-                        .description("Admin role")
-                        .build());
+                Role adminRole = roleRepository.findById(PredefinedRole.ADMIN_ROLE).orElseThrow();
 
                 var roles = new HashSet<Role>();
                 roles.add(adminRole);
@@ -72,6 +69,12 @@ public class ApplicationInitConfig {
             }
             log.info("Application initialization completed....");
         };
+    }
+
+    private void ensureRole(RoleRepository roleRepository, String name, String description) {
+        if (!roleRepository.existsById(name)) {
+            roleRepository.save(Role.builder().name(name).description(description).build());
+        }
     }
 
     private void validateAdminPassword(String password) {

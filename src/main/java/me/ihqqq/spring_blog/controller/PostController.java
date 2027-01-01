@@ -142,6 +142,20 @@ public class PostController {
                 .build();
     }
 
+    @PatchMapping("/admin/posts/{id}/hide")
+    ApiResponse<PostResponse> adminHidePost(@PathVariable String id) {
+        return ApiResponse.<PostResponse>builder()
+                .result(postService.adminHidePost(id))
+                .build();
+    }
+
+    @PatchMapping("/admin/posts/{id}/unhide")
+    ApiResponse<PostResponse> adminUnhidePost(@PathVariable String id) {
+        return ApiResponse.<PostResponse>builder()
+                .result(postService.adminUnhidePost(id))
+                .build();
+    }
+
     @DeleteMapping("/admin/posts/{id}")
     ApiResponse<Void> adminDeletePost(@PathVariable String id) {
         postService.adminDeletedPost(id);
