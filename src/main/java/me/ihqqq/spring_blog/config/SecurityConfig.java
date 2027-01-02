@@ -43,6 +43,9 @@ public class SecurityConfig {
             "/categories/*",
             "/categories/*/posts",
 
+            "/authors/*",
+            "/authors/*/posts",
+
     };
 
     private final String[] publicPostEndpoints = {

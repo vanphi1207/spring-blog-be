@@ -38,6 +38,8 @@ public interface PostRepository extends JpaRepository<Post, String> {
     @EntityGraph(attributePaths = {"author", "category"})
     Page<Post> findByStatus(PostStatus status, Pageable pageable);
 
+    long countByAuthorIdAndStatus(String authorId, PostStatus status);
+
     // List posts của một author
     @EntityGraph(attributePaths = {"author", "category"})
     Page<Post> findByAuthorId(String authorId, Pageable pageable);
